@@ -28,8 +28,9 @@ We analyze per-machine CPU and memory utilization in the Alibaba Cluster Trace 2
 ```bash
 pip install -r requirements.txt
 jupyter notebook explore_week1.ipynb       # data exploration and cluster-wide trend
-# Also run task1_quality_check.py (cells separated by "# %%") for the data-quality
-# checks and peak-window selection.
+jupyter notebook explore_week2.ipynb       # peak-window CPU & memory distribution
+jupyter notebook explore_week3.ipynb       # imbalance analysis, band shifts & OS interpretation
+# Also run week1_quality_check.py for data-quality checks and peak-window selection.
 ```
 
 ---
@@ -116,20 +117,39 @@ Across the whole trace, the gap "memory utilization − CPU utilization" has a m
 | `week1_cluster_trend.png` | Cluster-wide average CPU and memory utilization over 12 hours | Done |
 | `week1_peak_window.png` | Same, with the selected 4-hour peak window highlighted | Done |
 | `week1_records_per_machine.png` | Distribution of record counts per machine | Done |
-
-More figures for the CPU, memory, and imbalance analyses will be added as the project progresses.
 | `week2_peak_resource_dist.png` | Distribution of per-machine mean CPU and memory utilization during peak hours (0–4 h) | Done |
+| `week3_rq1_variability_persistence.png` | Peak CPU mean vs. std and persistence comparison (CPU vs. memory) | Done |
+| `week3_rq2_cpu_mem_mismatch.png` | Peak CPU vs. memory mismatch and 5-min CPU vs. `load1` (64-core runqueue) | Done |
+| `week3_rq3_band_shifts.png` | Low/medium/high CPU and memory band shifts across 0–4 h, 4–8 h, and 8–12 h | Done |
 
 **Preliminary Week 2 observations (`explore_week2.ipynb`):** During the 0–4 h peak window across all 1,310 machines, per-machine mean CPU utilization averages 34.8% (range 0.7%–55.3%) and exhibits a bimodal distribution, with a secondary cluster around 22–27% (~188 machines) and the main cluster between 28–50% (~1,094 machines). Per-machine mean memory utilization is noticeably higher at 54.4% (range 4.4%–90.2%) and likewise splits into two clusters (around 30–40% and 45–75%). Overall, memory appears to be the more heavily occupied resource across the cluster during peak hours, and the bimodal split raises the question of whether distinct hardware tiers or workload types exist across machines.
+
 ---
 
-## 7. Research Questions (draft)
+## 7. Research Questions & Week 3 Findings (`explore_week3.ipynb`)
 
-1. During the peak window, how much do CPU utilization variability and the fraction of time at high load differ across machines? Do persistently overloaded and persistently idle machines coexist?
-2. Are CPU and memory utilization correlated across machines? What fraction of machines show a mismatch, i.e., high memory with low CPU, or high CPU with low memory?
-3. Using low/medium/high utilization bands (thresholds to be defined and justified by us), how do the proportions of machines in each band shift before, during, and after the peak window?
+### 7.1 Resolving Week 1 Open Items
+- **Missing records pattern:** Out of 335 machines with fewer than 144 records (333 with 142 records, 1 with 139, 1 with 138), **334 machines are missing the exact same two timestamps (`50100` s and `54300` s)**, indicating a synchronized telemetry collection dropout (~25.5% of machines) rather than individual crashes.
+- **3 machines absent from `server_usage`:** In `server_event.csv`, machine `930` logged **12 consecutive `softerror` (`machine_fail`) events** across `t = 777–81179` s, explaining why it produced no usage samples; `149` and `602` only logged `add` at `t = 0`.
+- **Core count vs. `load1`:** All 1,313 machines in `server_event.csv` have **`cap_cpu = 64` cores** (and `cap_mem` is `~0.69` for 1,300 machines, `1.0` for 12 machines, and `~0.57` for 1 machine). Only **297 out of 187,962 samples (0.16%, across 84 machines)** exceed `load1 > 64`.
 
-Initial hypothesis: the cluster-wide mean CPU utilization is only about 26%, while individual records reach 89.7%. This may reflect a few highly loaded machines being averaged with many lightly loaded ones. **This is a hypothesis to be tested, not an established result.**
+### 7.2 Answers to Research Questions
+1. **RQ1 — Peak variability, persistence, and inequality:**
+   - During the 0–4 h peak window, per-machine CPU std. dev. averages `4.96` pp (median `4.84`, range `0.01–9.89`). Inequality across machine means is modest (**Gini = `0.1062` for CPU, `0.1054` for memory**; `P90/P10 = 1.78` and `1.92`), meaning the cluster is not dominated by a tiny extreme tail, but rather split into a bimodal structure.
+   - **High CPU is bursty, whereas high memory is persistent:** While 467 machines touch `CPU >= 50%` (47 touch `>= 60%`) at least once, **only 3 machines** stay at `CPU >= 50%` for `>= 50%` of the peak window (**0 machines** stay at `>= 60%`). By contrast, **403 machines (30.8%)** stay at `Mem >= 60%` for `>= 50%` of the peak window (51 machines for 100%). Meanwhile, **17 machines** stay at `CPU <= 20%` for `>= 80%` of peak hours, confirming that persistently lightly loaded machines coexist with bursty machines.
+2. **RQ2 — CPU vs. memory correlation and asymmetric mismatch:**
+   - Across all 1,310 machines, peak CPU and memory means correlate strongly (**Pearson `r = 0.824`**, Spearman `rho = 0.653`), largely driven by the two-regime split (`low cluster` around ~23% CPU / ~33% Mem vs. `main cluster` around ~37% CPU / ~59% Mem). Within the main cluster (`CPU >= 27%`, `n = 1,098`), correlation drops to **`r = 0.422`**, showing substantially more independent variation.
+   - **0 / 1,310 machines** have mean `CPU > Mem`. Using mismatch thresholds, **185 machines (14.1%)** exhibit high memory with low/moderate CPU (`Mem >= 55% & CPU < 35%`), and **273 machines (20.8%)** have `Mem − CPU >= 25` pp, whereas only **3 machines (0.2%)** have `CPU >= 35% & Mem < 45%`. Notably, all **12 `cap_mem = 1.0` high-memory nodes** remain lightly utilized (mean `9.3%` CPU, `29.0%` Mem).
+3. **RQ3 — Utilization band shifts across windows (0–4 h → 4–8 h → 8–12 h):**
+   - Justified bands: CPU **Low (`< 25%`) / Medium (`25–40%`) / High (`>= 40%`)** (separating the lower bimodal cluster and above-mean load) and Memory **Low (`< 40%`) / Medium (`40–60%`) / High (`>= 60%`)** (separating the lower memory cluster and upper-pressure tail).
+   - **CPU drops sharply after peak, while memory stays sticky:** From `0–4 h` to `8–12 h`, High-CPU machines fall from **`19.9%` → `0.2%` → `0.0%`** and Low-CPU machines rise from **`15.7%` → `45.3%` → `78.5%`**. Over the same period, High-Memory falls (`33.0%` → `10.9%` → `1.3%`), but **Medium-Memory grows from `51.1%` to `71.1%`**, showing most nodes retain substantial resident memory even when CPU falls idle.
+
+### 7.3 Operating Systems Interpretation & Limitations
+- **Single-machine OS behavior vs. cluster-scheduler decisions:**
+  - *OS level:* CPU is instantaneously time-multiplexed by the kernel scheduler—when runnable threads block or finish, utilization drops immediately (`78.5%` Low-CPU in `8–12 h`). Memory is stateful and resident (heap allocations, long-lived containers, and OS page cache remain occupied unless reclaimed), explaining why `71.1%` of machines remain at `40–60%` memory during off-peak hours.
+  - *Cluster scheduler level:* The bimodal split (and `12` underutilized `cap_mem = 1.0` nodes) reflects heterogeneous scheduling pools/reservations and static container placement, where memory reservation/footprint often constrains co-location before CPU saturates.
+- **High utilization ≠ poor user performance:** Across 187,962 samples, `util_cpu` correlates tightly with `load1` (`r = 0.926`), yet runqueue saturation (`load1 > 64` cores) occurs in only `0.16%` of samples (mean CPU `53.9%`, ranging down to `30.9%`, with mean disk utilization `44.5%` vs. `47.1%` overall). Short micro-bursts or thread wakeup storms can briefly push `load1 > 64` even at moderate 5-min CPU averages, whereas steady high CPU utilization below `load1 = 64` does not imply runqueue starvation.
+- **Limitations:** (1) The trace starts at peak (`0–4 h`) and declines monotonically, so no pre-peak baseline exists; (2) 5-minute averages smooth out sub-second CPU bursts and tail latency; (3) `server_usage.csv` aggregates machine-wide usage without separating kernel page cache vs. process RSS or per-container throttling; (4) `cap_mem` is normalized (`0–1`) without physical GiB units.
 
 ---
 
@@ -137,8 +157,8 @@ Initial hypothesis: the cluster-wide mean CPU utilization is only about 26%, whi
 
 - [x] Week 1: data access, Task 1 exploration, peak-window selection
 - [ ] Week 1: proposal and analysis plan
-- [ ] Week 2: preliminary CPU and memory charts and code
-- [ ] Week 3: imbalance analysis, OS interpretation, limitations
+- [x] Week 2: preliminary CPU and memory charts and code
+- [x] Week 3: imbalance analysis, OS interpretation, limitations
 - [ ] Week 4: website, reproducibility test, presentation
 
 ## 9. Team
