@@ -1,24 +1,326 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="An example GitHub Pages technical report for an operating systems student final project."><title>System Log Analysis | OS Research Project Demo</title><link rel="stylesheet" href="assets/style.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23172d35'/%3E%3Cpath d='M14 22l12 10-12 10m18 0h18' fill='none' stroke='%23a9ddcf' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"></head>
-<body><aside class="sidebar"><div class="brand"><div class="brand-icon">⌁</div><div><strong>OS Final Project</strong><small>Example technical report</small></div></div><nav aria-label="Report sections"><span class="nav-label">PROJECT REPORT</span><a href="#overview">01 &nbsp; Overview</a><a href="#questions">02 &nbsp; Research questions</a><a href="#dataset">03 &nbsp; Dataset</a><a href="#methods">04 &nbsp; Methodology</a><a href="#results">05 &nbsp; Results &amp; figures</a><a href="#discussion">06 &nbsp; Discussion</a><a href="#learning">07 &nbsp; What we learned</a><a href="#conclusion">08 &nbsp; Conclusion</a><a href="#reproduce">09 &nbsp; Reproduce</a><a href="#references">10 &nbsp; References</a></nav><div class="sidebar-bottom"><strong>For student teams</strong><p>This is an example of how to organize the final report. Your own report should use the dataset, analysis, and findings from your group project.</p><span>See README.md in the repository</span></div></aside>
-<div class="mobilebar"><strong>OS Final Project</strong><a href="#overview">Read report ↓</a></div><main><div class="content">
-<section class="hero" id="overview"><div class="eyebrow"><span class="status-dot"></span> OPERATING SYSTEMS / FINAL PROJECT / DEMONSTRATION</div><h1>Understanding system activity through <em>log analysis</em></h1><p class="dek">We examine how recorded system events vary across services and over time, then use a simple screening rule to identify periods worth investigating.</p><div class="hero-meta"><span><strong>Topic</strong> System log analysis</span><span><strong>Tools</strong> Python · Pandas · Matplotlib</span><span><strong>Format</strong> Technical report + code</span></div><div class="notice"><strong>About this example</strong><p>The data used here were generated for demonstration. The charts are real outputs of the supplied code, but they do not describe an actual Linux or OpenStack installation. For the course project, each group must analyze a real public dataset and report its own findings.</p></div></section>
-<section class="report-section" id="questions"><div class="section-kicker">01 / BACKGROUND</div><h2>Introduction</h2><p>System logs provide a record of what services and processes report during operation. They include routine activity as well as warnings and errors. By examining these records over time, we can describe activity patterns and identify intervals that may need closer inspection. We cannot, however, conclude that a system has failed simply because it produced many messages.</p><div class="question-grid"><div class="question"><span>RQ 01</span><strong>System activity</strong><p>Which services produce the most events, and how does activity change over time?</p></div><div class="question"><span>RQ 02</span><strong>Error patterns</strong><p>When do error-level messages cluster, and can a simple rule prioritize intervals for inspection?</p></div></div><p class="subtle-note">These questions guide the analyses presented below.</p></section>
-<section class="report-section" id="dataset"><div class="section-kicker">02 / DATA</div><h2>Dataset and preparation</h2><p>For this example, we generated a small log dataset with a fixed random seed so that the analysis can be reproduced. Each record contains a <code>timestamp</code>, <code>service</code>, <code>level</code>, <code>event</code>, and <code>message</code>. Because these entries are simulated, their frequencies and timing should not be taken as typical of a production system.</p><div class="stats"><div><b>5,325</b><span>Log records</span></div><div><b>5</b><span>Illustrative services</span></div><div><b>415</b><span>Error-level events</span></div><div><b>3</b><span>Flagged hours</span></div></div><div class="two-col"><div><h3>Data profile</h3><dl class="details"><dt>Source</dt><dd>Locally generated synthetic CSV</dd><dt>Time coverage</dt><dd>12–18 January 2026 (illustrative)</dd><dt>Generator</dt><dd><code>scripts/make_sample.py</code></dd><dt>Random seed</dt><dd>42</dd></dl></div><div class="aside-card"><h3>Using a real dataset</h3><p>For the final project, use the exact source, time coverage, fields, and preprocessing decisions for your chosen dataset. Possible sources include <a href="https://github.com/logpai/loghub/tree/master/Linux">Loghub Linux</a> or <a href="https://github.com/logpai/loghub/tree/master/OpenStack">Loghub OpenStack</a>.</p></div></div></section>
-<section class="report-section" id="methods"><div class="section-kicker">03 / APPROACH</div><h2>Methodology</h2><p>We first check that the expected fields are present and the timestamps can be read. We then calculate event counts by service, severity, and hour. Finally, we examine the distribution of error messages and mark hours with unusually high counts according to a simple rule.</p><div class="pipeline"><div><span>1</span><strong>Read</strong><small>Input CSV</small></div><i>→</i><div><span>2</span><strong>Validate</strong><small>Fields, timestamps</small></div><i>→</i><div><span>3</span><strong>Aggregate</strong><small>Counts per hour</small></div><i>→</i><div><span>4</span><strong>Interpret</strong><small>Plots &amp; limitations</small></div></div><div class="method-note"><strong>Rule used to flag high-error periods</strong><p>An hour is flagged when it contains <strong>more than 12 ERROR records</strong>. We use this fixed threshold to demonstrate the method; it has not been validated as a failure-detection threshold.</p></div></section>
-<section class="report-section" id="results"><div class="section-kicker">04 / RESULTS</div><h2>Results and analysis</h2><p>We organized the results around the two research questions. The first three figures describe overall activity; the final two focus on the timing of error messages and the intervals selected for closer examination.</p><div class="figure-list"><article class="figure-card" id="figure-01"><div class="figure-top"><span class="figure-no">FIGURE 01 / 05</span><span class="figure-tag">System activity</span></div><h3>Which services are most active?</h3><a href="figures/01_events_by_service.png" target="_blank" aria-label="Open figure 01 full size"><img src="figures/01_events_by_service.png" loading="lazy" alt="Which services are most active?: plot generated from illustrative synthetic log data"></a><p class="caption">The number of messages differs across the five simulated services. This is useful for describing where logging activity is concentrated, but it does not tell us which service is most reliable. A service that records routine activity frequently can have a higher count without experiencing more faults.</p><a class="text-link" href="figures/01_events_by_service.png" target="_blank">View full-size figure ↗</a></article>
-<article class="figure-card" id="figure-02"><div class="figure-top"><span class="figure-no">FIGURE 02 / 05</span><span class="figure-tag">Temporal patterns</span></div><h3>When does activity increase?</h3><a href="figures/02_events_over_time.png" target="_blank" aria-label="Open figure 02 full size"><img src="figures/02_events_over_time.png" loading="lazy" alt="When does activity increase?: plot generated from illustrative synthetic log data"></a><p class="caption">The hourly counts change across the observation period, including several clear peaks. These peaks were deliberately introduced when the sample was generated. In a real dataset, we would examine the messages around each peak before discussing possible changes in workload or service behavior.</p><a class="text-link" href="figures/02_events_over_time.png" target="_blank">View full-size figure ↗</a></article>
-<article class="figure-card" id="figure-03"><div class="figure-top"><span class="figure-no">FIGURE 03 / 05</span><span class="figure-tag">Severity patterns</span></div><h3>How are severities distributed?</h3><a href="figures/03_severity_distribution.png" target="_blank" aria-label="Open figure 03 full size"><img src="figures/03_severity_distribution.png" loading="lazy" alt="How are severities distributed?: plot generated from illustrative synthetic log data"></a><p class="caption">Informational and warning messages make up most of the sample; 415 records are labeled ERROR. This distribution helps describe the dataset, but it should not be read as a measure of system health. Different services and logging configurations may use severity labels differently.</p><a class="text-link" href="figures/03_severity_distribution.png" target="_blank">View full-size figure ↗</a></article>
-<article class="figure-card" id="figure-04"><div class="figure-top"><span class="figure-no">FIGURE 04 / 05</span><span class="figure-tag">Error investigation</span></div><h3>Are errors concentrated in particular periods?</h3><a href="figures/04_errors_over_time.png" target="_blank" aria-label="Open figure 04 full size"><img src="figures/04_errors_over_time.png" loading="lazy" alt="Are errors concentrated in particular periods?: plot generated from illustrative synthetic log data"></a><p class="caption">Error messages appear more frequently during certain hours than others. This gives us a smaller set of time windows to examine in detail. To establish what happened, we would still need the surrounding messages and, where available, independent records of actual incidents.</p><a class="text-link" href="figures/04_errors_over_time.png" target="_blank">View full-size figure ↗</a></article>
-<article class="figure-card" id="figure-05"><div class="figure-top"><span class="figure-no">FIGURE 05 / 05</span><span class="figure-tag">Screening rule</span></div><h3>Which periods should we inspect?</h3><a href="figures/05_hourly_anomaly_flags.png" target="_blank" aria-label="Open figure 05 full size"><img src="figures/05_hourly_anomaly_flags.png" loading="lazy" alt="Which periods should we inspect?: plot generated from illustrative synthetic log data"></a><p class="caption">Using the threshold defined in the methodology, three hours are flagged for inspection. The figure shows how a simple rule can narrow the search. It does not establish that three failures occurred: the flags have not been checked against confirmed incidents.</p><a class="text-link" href="figures/05_hourly_anomaly_flags.png" target="_blank">View full-size figure ↗</a></article></div></section>
-<section class="report-section" id="discussion"><div class="section-kicker">05 / DISCUSSION</div><h2>Discussion</h2><div class="insight"><span>ACTIVITY</span><div><h3>Message volume and service behavior</h3><p>The event-count plots show differences between services and across time. These differences may reflect service activity, but logging frequency and configuration also affect them. We therefore interpret them as patterns in recorded messages rather than direct measures of reliability.</p></div></div><div class="insight"><span>ERRORS</span><div><h3>Error clusters and possible incidents</h3><p>The error timeline shows why looking only at the total number of errors can hide important temporal patterns. Three hours passed our screening threshold. Because the sample has no independently verified incident labels, we cannot measure detection accuracy or identify the cause of any supposed failure.</p></div></div><div class="insight"><span>LIMITATION</span><div><h3>Limits of this demonstration</h3><p>The synthetic records were designed to make the workflow easy to follow. They are suitable for checking the scripts and the presentation of results, not for drawing conclusions about real systems. An analysis of public logs would require a parser matched to the source format and a careful review of the chosen anomaly threshold.</p></div></div></section>
-<section class="report-section" id="learning"><div class="section-kicker">06 / LESSONS</div><h2>What we learned</h2><p>This exercise highlights several practical lessons about log analysis and the interpretation of operating-system activity.</p><div class="learning-grid"><div><b>01</b><h3>Data preparation changes the results</h3><p>Missing timestamps and inconsistent formats can create misleading hourly trends. Validating the records is as important as plotting them.</p></div><div><b>02</b><h3>Counts do not explain causes</h3><p>Event frequency, severity labels, and threshold flags answer different questions. None of them independently establishes why an event occurred.</p></div><div><b>03</b><h3>Link the plots to OS behavior</h3><p>Understanding services, process activity, and error handling helps decide which patterns are worth investigating.</p></div><div><b>04</b><h3>Make the analysis repeatable</h3><p>Keeping the input format, scripts, dependencies, and chosen threshold documented allows others to reproduce the figures.</p></div></div></section>
-<section class="report-section" id="conclusion"><div class="section-kicker">07 / CONCLUSION</div><h2>Conclusion</h2><p>In this demonstration, log records were used to compare service activity, examine changes over time, and identify three hours with elevated error counts under a fixed screening rule. The analysis shows what can be learned from log summaries, but also where their interpretation stops. <strong>Unusual activity is a reason to investigate, not evidence on its own of a system failure.</strong></p></section>
-<section class="report-section" id="reproduce"><div class="section-kicker">08 / CODE</div><h2>Code and reproducibility</h2><p>The code and sample-data generator are provided in the same repository as this report. With Python 3.10 or later, the following commands regenerate the dataset, the five figures, and a JSON summary.</p><pre><code>python -m venv .venv
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Operating Systems Final Project — CPU and Memory Resource Analysis in Real Computing Systems using Alibaba Cluster Trace 2017.">
+  <title>Alibaba Cluster Trace Analysis | OS Final Project</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23172d35'/%3E%3Cpath d='M14 22l12 10-12 10m18 0h18' fill='none' stroke='%23a9ddcf' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">⌁</div>
+      <div>
+        <strong>OS Final Project</strong>
+        <small>Alibaba Cluster Trace 2017</small>
+      </div>
+    </div>
+    <nav aria-label="Report sections">
+      <span class="nav-label">PROJECT REPORT</span>
+      <a href="#overview">01   Overview</a>
+      <a href="#questions">02   Research questions</a>
+      <a href="#dataset">03   Dataset</a>
+      <a href="#methods">04   Methodology</a>
+      <a href="#results">05   Results & figures</a>
+      <a href="#discussion">06   Discussion</a>
+      <a href="#learning">07   What we learned</a>
+      <a href="#conclusion">08   Conclusion</a>
+      <a href="#reproduce">09   Reproduce</a>
+      <a href="#references">10   References</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <strong>Topic 2 Report</strong>
+      <p>Empirical study of per-machine CPU and memory utilization across 1,310 production servers in <code>cluster-trace-v2017</code>.</p>
+      <a href="https://github.com/zuuu-svg/os-2026-alibaba-trace">View GitHub repository ↗</a>
+    </div>
+  </aside>
+
+  <div class="mobilebar">
+    <strong>OS Final Project</strong>
+    <a href="#overview">Read report ↓</a>
+  </div>
+
+  <main>
+    <div class="content">
+      <section class="hero" id="overview">
+        <div class="eyebrow"><span class="status-dot"></span> OPERATING SYSTEMS / FINAL PROJECT / TOPIC 2</div>
+        <h1>CPU and memory resource analysis in <em>real computing systems</em></h1>
+        <p class="dek">We examine per-machine CPU and memory utilization across 1,310 production nodes in the Alibaba Cluster Trace 2017 to investigate peak-load variability, resource mismatch, and operating-system resource management.</p>
+        <div class="hero-meta">
+          <span><strong>Topic</strong> Topic 2 · Resource utilization</span>
+          <span><strong>Dataset</strong> Alibaba Cluster Trace 2017</span>
+          <span><strong>Tools</strong> Python · Pandas · Matplotlib</span>
+          <span><strong>Author</strong> 張澤宇 (ZE YU · 1140309)</span>
+        </div>
+        <div class="notice">
+          <strong>Key analytical distinction</strong>
+          <p>Throughout this report, we separate single-machine operating-system behavior (CPU time-multiplexing, runqueue scheduling, resident memory caching) from cluster-level scheduler decisions, and we avoid treating high utilization alone as proof of degraded user-perceived performance.</p>
+        </div>
+      </section>
+
+      <section class="report-section" id="questions">
+        <div class="section-kicker">01 / BACKGROUND</div>
+        <h2>Introduction</h2>
+        <p>Production compute clusters continuously record machine-level telemetry—including CPU utilization, memory occupancy, disk activity, and runnable task load averages—to guide scheduling and capacity planning. Analyzing how these metrics behave during peak access windows versus quieter periods reveals fundamental differences in how an operating system manages stateless compute cycles versus stateful physical memory.</p>
+        <div class="question-grid">
+          <div class="question">
+            <span>RQ 01</span>
+            <strong>Variability & persistence</strong>
+            <p>How variable and persistent are CPU and memory loads across machines during the peak access window, and how unequal is utilization across the cluster?</p>
+          </div>
+          <div class="question">
+            <span>RQ 02</span>
+            <strong>CPU–memory mismatch</strong>
+            <p>How strongly do peak CPU and memory utilizations correlate, which machines exhibit asymmetric resource pressure, and when does 1-minute load exceed the 64-core capacity?</p>
+          </div>
+          <div class="question">
+            <span>RQ 03</span>
+            <strong>Temporal band shifts</strong>
+            <p>How do machine shares across Low, Medium, and High utilization bands shift from the peak window (0–4 h) to later off-peak periods (4–8 h and 8–12 h)?</p>
+          </div>
+          <div class="question">
+            <span>OS LINK</span>
+            <strong>Kernel vs. scheduler</strong>
+            <p>How do observed utilization dynamics reflect single-machine OS resource management versus cluster-wide container placement and hardware tiering?</p>
+          </div>
+        </div>
+        <p class="subtle-note">These questions structure our three-week empirical pipeline from data validation to OS-level interpretation.</p>
+      </section>
+
+      <section class="report-section" id="dataset">
+        <div class="section-kicker">02 / DATA</div>
+        <h2>Dataset and preparation</h2>
+        <p>We analyze <code>server_usage.csv</code> and cross-check machine inventory and hardware capacities against <code>server_event.csv</code> from the public Alibaba Cluster Trace 2017 (<code>cluster-trace-v2017</code>). The raw usage table contains headerless 5-minute telemetry snapshots covering ~11.9 hours across 144 timestamps (<code>39,600–82,500 s</code>).</p>
+        <div class="stats">
+          <div><b>187,963</b><span>Usage records</span></div>
+          <div><b>1,310</b><span>Active machines</span></div>
+          <div><b>64</b><span>Cores per machine</span></div>
+          <div><b>0–4 h</b><span>Selected peak window</span></div>
+        </div>
+        <div class="two-col">
+          <div>
+            <h3>Data profile & quality audit</h3>
+            <dl class="details">
+              <dt>Source</dt>
+              <dd><a href="https://github.com/alibaba/clusterdata">alibaba/clusterdata</a> (<code>cluster-trace-v2017</code>)</dd>
+              <dt>Coverage</dt>
+              <dd>11.9 hours (144 intervals at 300 s step)</dd>
+              <dt>Completeness</dt>
+              <dd>99.64% present (677 missing rows; 1 partial null row)</dd>
+              <dt>Hardware</dt>
+              <dd>All 1,313 event nodes report <code>cap_cpu = 64</code></dd>
+            </dl>
+          </div>
+          <div class="aside-card">
+            <h3>Resolving Week 1 open anomalies</h3>
+            <p>Cross-checking both tables resolved all initial data-quality questions: <strong>334 of 335</strong> machines with incomplete histories missed the exact same two timestamps (<code>50100 s</code> and <code>54300 s</code>), indicating a synchronized telemetry dropout rather than node crashes. Three nodes in <code>server_event.csv</code> lacked usage rows: machine <code>930</code> logged 12 consecutive <code>softerror</code> (<code>machine_fail</code>) events, while <code>149</code> and <code>602</code> only logged initial <code>add</code> events.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="report-section" id="methods">
+        <div class="section-kicker">03 / APPROACH</div>
+        <h2>Methodology</h2>
+        <p>We first validated value bounds (0–100%), timestamps, and missing records in <code>week1_quality_check.py</code>. Next, we applied a 4-hour sliding window (48 sampling points) over cluster-wide mean CPU utilization to locate the peak access interval, followed by per-machine distributional, mismatch, and temporal band-shift analyses.</p>
+        <div class="pipeline">
+          <div><span>1</span><strong>Validate</strong><small>Schema & missingness</small></div>
+          <i>→</i>
+          <div><span>2</span><strong>Window</strong><small>4-hr sliding CPU peak</small></div>
+          <i>→</i>
+          <div><span>3</span><strong>Distribute</strong><small>Bimodal & persistence</small></div>
+          <i>→</i>
+          <div><span>4</span><strong>Interpret</strong><small>OS vs. scheduler</small></div>
+        </div>
+        <div class="method-note">
+          <strong>Peak window & utilization band definitions</strong>
+          <p>The sliding-window scan identified <strong>hours 0–4</strong> as the peak window (mean CPU <strong>34.8%</strong> vs. 22.4% outside; mean memory <strong>54.4%</strong> vs. 46.3% outside). To track longitudinal shifts across <code>0–4 h</code>, <code>4–8 h</code>, and <code>8–12 h</code>, we partition machines into <strong>CPU bands</strong> of Low (<code>< 25%</code>), Medium (<code>25–40%</code>), and High (<code>≥ 40%</code>), and <strong>Memory bands</strong> of Low (<code>< 40%</code>), Medium (<code>40–60%</code>), and High (<code>≥ 60%</code>).</p>
+        </div>
+      </section>
+
+      <section class="report-section" id="results">
+        <div class="section-kicker">04 / RESULTS</div>
+        <h2>Results and analysis</h2>
+        <p>The seven figures below document our full three-week investigation: cluster-wide temporal trends and data completeness (Week 1), peak-window bimodal resource distributions (Week 2), and RQ1–RQ3 analyses of persistence, CPU–memory mismatch, runqueue saturation, and band transitions (Week 3).</p>
+
+        <div class="figure-list">
+          <article class="figure-card" id="figure-01">
+            <div class="figure-top"><span class="figure-no">FIGURE 01 / 07</span><span class="figure-tag">Week 1 · Data completeness</span></div>
+            <h3>How complete are per-machine telemetry records?</h3>
+            <a href="week1_records_per_machine.png" target="_blank" aria-label="Open figure 01 full size">
+              <img src="week1_records_per_machine.png" loading="lazy" alt="Histogram of records per machine in server_usage.csv showing 975 machines with 144 records and 333 machines with 142 records">
+            </a>
+            <p class="caption">Out of 1,310 active machines, 975 have all 144 expected 5-minute records, while 333 have 142 records (and 2 have 138–139). Inspection of timestamps confirmed that 334 incomplete machines share the exact same two missing intervals (<code>50100 s</code> and <code>54300 s</code>), representing a brief cluster-wide monitoring gap (~25.5% of nodes) rather than isolated machine failures.</p>
+            <a class="text-link" href="week1_records_per_machine.png" target="_blank">View full-size figure ↗</a>
+          </article>
+
+          <article class="figure-card" id="figure-02">
+            <div class="figure-top"><span class="figure-no">FIGURE 02 / 07</span><span class="figure-tag">Week 1 · Cluster trajectory</span></div>
+            <h3>How do average CPU and memory utilization evolve over 12 hours?</h3>
+            <a href="week1_cluster_trend.png" target="_blank" aria-label="Open figure 02 full size">
+              <img src="week1_cluster_trend.png" loading="lazy" alt="Line chart of cluster-wide average CPU and memory utilization over 12 hours">
+            </a>
+            <p class="caption">Across the entire 11.9-hour trace (overall means: CPU 26.5%, memory 48.9%, disk 47.1%, <code>load1</code> 18.5), cluster-wide memory utilization remains consistently above CPU utilization, with a median gap of <strong>22.4 percentage points</strong> (IQR 20.1–25.0 pp). Both metrics trend downward from the beginning of the trace toward hour 12.</p>
+            <a class="text-link" href="week1_cluster_trend.png" target="_blank">View full-size figure ↗</a>
+          </article>
+
+          <article class="figure-card" id="figure-03">
+            <div class="figure-top"><span class="figure-no">FIGURE 03 / 07</span><span class="figure-tag">Week 1 · Peak window selection</span></div>
+            <h3>Which 4-hour window represents peak cluster demand?</h3>
+            <a href="week1_peak_window.png" target="_blank" aria-label="Open figure 03 full size">
+              <img src="week1_peak_window.png" loading="lazy" alt="Cluster-wide average utilization with hours 0 to 4 shaded as the selected peak window">
+            </a>
+            <p class="caption">Sliding a 4-hour window (48 samples) across the trace selects <strong>hours 0–4</strong> as the highest-CPU interval, averaging <strong>34.8% CPU</strong> and <strong>54.4% memory</strong> compared to 22.4% CPU and 46.3% memory during hours 4–12. Because hour 0 marks the start of the trace, this window serves as a relative high-load baseline rather than a guaranteed diurnal maximum.</p>
+            <a class="text-link" href="week1_peak_window.png" target="_blank">View full-size figure ↗</a>
+          </article>
+
+          <article class="figure-card" id="figure-04">
+            <div class="figure-top"><span class="figure-no">FIGURE 04 / 07</span><span class="figure-tag">Week 2 · Peak resource distribution</span></div>
+            <h3>How are per-machine CPU and memory distributed during peak hours?</h3>
+            <a href="week2_peak_resource_dist.png" target="_blank" aria-label="Open figure 04 full size">
+              <img src="week2_peak_resource_dist.png" loading="lazy" alt="Side-by-side histograms of per-machine mean CPU and memory utilization during peak 0-4h showing bimodal distributions">
+            </a>
+            <p class="caption">During the 0–4 h peak window, both resources exhibit clear <strong>bimodal distributions</strong> rather than uniform single-peaked loads. Per-machine mean CPU (range 0.7%–55.3%) splits into a secondary cluster around 22–27% (~188 machines) and a main cluster between 28–50% (~1,094 machines). Per-machine mean memory (range 4.4%–90.2%) similarly divides into lower (30–40%) and upper (45–75%) regimes.</p>
+            <a class="text-link" href="week2_peak_resource_dist.png" target="_blank">View full-size figure ↗</a>
+          </article>
+
+          <article class="figure-card" id="figure-05">
+            <div class="figure-top"><span class="figure-no">FIGURE 05 / 07</span><span class="figure-tag">Week 3 · RQ1 variability & persistence</span></div>
+            <h3>Is high utilization bursty or persistent across machines?</h3>
+            <a href="week3_rq1_variability_persistence.png" target="_blank" aria-label="Open figure 05 full size">
+              <img src="week3_rq1_variability_persistence.png" loading="lazy" alt="Left: Peak per-machine CPU mean vs standard deviation with bimodal split at 27%. Right: Persistence histogram comparing CPU >= 50% vs Memory >= 60%">
+            </a>
+            <p class="caption">Overall cluster inequality is low (<strong>Gini = 0.1062</strong> for CPU, <strong>0.1054</strong> for memory; P90/P10 = 1.78 and 1.92), with per-machine CPU standard deviation averaging 4.96 pp. However, persistence differs sharply: while 467 machines reach <code>CPU ≥ 50%</code> at least once, <strong>only 3 machines</strong> sustain <code>CPU ≥ 50%</code> for ≥ 50% of peak samples (0 machines at <code>≥ 60%</code>). Conversely, <strong>403 machines (30.8%)</strong> remain at <code>Memory ≥ 60%</code> for at least half the peak window (51 for 100%).</p>
+            <a class="text-link" href="week3_rq1_variability_persistence.png" target="_blank">View full-size figure ↗</a>
+          </article>
+
+          <article class="figure-card" id="figure-06">
+            <div class="figure-top"><span class="figure-no">FIGURE 06 / 07</span><span class="figure-tag">Week 3 · RQ2 mismatch & runqueue load</span></div>
+            <h3>Where do CPU and memory diverge, and how often does load exceed 64 cores?</h3>
+            <a href="week3_rq2_cpu_mem_mismatch.png" target="_blank" aria-label="Open figure 06 full size">
+              <img src="week3_rq2_cpu_mem_mismatch.png" loading="lazy" alt="Left: Scatter plot of peak mean CPU vs memory showing 12 high-mem nodes and gap >= 25 pp. Right: 5-min CPU utilization vs 1-min load average against 64-core threshold">
+            </a>
+            <p class="caption">Cluster-wide peak CPU and memory correlate strongly (<strong>Pearson r = 0.824</strong>) due to the two-regime split, but correlation drops to <strong>r = 0.422</strong> within the main cluster (<code>CPU ≥ 27%</code>, n = 1,098). <strong>Zero machines</strong> have mean <code>CPU > Memory</code>; 185 machines (14.1%) show high memory with moderate CPU (<code>Mem ≥ 55% & CPU < 35%</code>), and all 12 high-memory nodes (<code>cap_mem = 1.0</code>) stay lightly loaded (9.3% CPU, 29.0% Mem). Across all 187,962 samples, <code>util_cpu</code> correlates tightly with <code>load1</code> (<strong>r = 0.926</strong>), yet runqueue saturation (<code>load1 > 64</code> cores) occurs in only <strong>297 samples (0.16% across 84 machines)</strong>.</p>
+            <a class="text-link" href="week3_rq2_cpu_mem_mismatch.png" target="_blank">View full-size figure ↗</a>
+          </article>
+
+          <article class="figure-card" id="figure-07">
+            <div class="figure-top"><span class="figure-no">FIGURE 07 / 07</span><span class="figure-tag">Week 3 · RQ3 utilization band shifts</span></div>
+            <h3>How do CPU and memory bands shift from peak (0–4 h) to late off-peak (8–12 h)?</h3>
+            <a href="week3_rq3_band_shifts.png" target="_blank" aria-label="Open figure 07 full size">
+              <img src="week3_rq3_band_shifts.png" loading="lazy" alt="Stacked bar charts showing CPU and Memory utilization band shares across 0-4h Peak, 4-8h Mid, and 8-12h Late windows">
+            </a>
+            <p class="caption">From <code>0–4 h</code> to <code>8–12 h</code>, High-CPU machines (<code>≥ 40%</code>) drop from <strong>19.9% → 0.2% → 0.0%</strong>, while Low-CPU machines (<code>< 25%</code>) surge from <strong>15.7% → 45.3% → 78.5%</strong>. Over the exact same interval, High-Memory machines (<code>≥ 60%</code>) decline from <strong>33.0% → 10.9% → 1.3%</strong>, but Medium-Memory machines (<code>40–60%</code>) expand from <strong>51.1% to 71.1%</strong>—demonstrating that physical memory stays occupied long after CPU compute demand subsides.</p>
+            <a class="text-link" href="week3_rq3_band_shifts.png" target="_blank">View full-size figure ↗</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="report-section" id="discussion">
+        <div class="section-kicker">05 / DISCUSSION</div>
+        <h2>Discussion: OS behavior vs. cluster scheduling</h2>
+        <div class="insight">
+          <span>OS KERNEL</span>
+          <div>
+            <h3>Time-multiplexed CPU vs. stateful resident memory</h3>
+            <p>The asymmetric persistence in RQ1 and RQ3 reflects fundamental OS resource semantics. CPU cycles are stateless and instantaneously time-multiplexed by the kernel scheduler: as soon as runnable threads block or finish, CPU utilization falls immediately (78.5% Low-CPU by 8–12 h). By contrast, memory is stateful—process heap allocations, long-lived container working sets, and the OS page cache remain resident in RAM until explicitly freed or reclaimed under memory pressure, keeping 71.1% of servers in the 40–60% memory band during off-peak hours.</p>
+          </div>
+        </div>
+        <div class="insight">
+          <span>SCHEDULER</span>
+          <div>
+            <h3>Bimodal tiers and memory-bound bin packing</h3>
+            <p>The persistent bimodal split (~23% vs. ~37% mean CPU) and the 12 lightly utilized <code>cap_mem = 1.0</code> nodes reflect cluster-level resource pools, reservations, and static container placement rather than single-kernel anomalies. Because memory is non-compressible and consistently 22.4 pp higher than CPU, memory capacity constrains container co-location well before 64-core CPU limits are reached.</p>
+          </div>
+        </div>
+        <div class="insight">
+          <span>PERFORMANCE</span>
+          <div>
+            <h3>Why high utilization does not equal poor user performance</h3>
+            <p>Although <code>util_cpu</code> and <code>load1</code> correlate at <code>r = 0.926</code>, <code>load1 > 64</code> occurs in only 0.16% of observations—and those 297 samples have a mean 5-minute CPU utilization of 53.9% (ranging down to 30.9%) with normal disk utilization (44.5% vs. 47.1% overall). Sub-minute micro-bursts or thread wakeup storms can briefly spike <code>load1</code> above 64 without sustained CPU saturation, whereas steady 50–60% CPU utilization below <code>load1 = 64</code> indicates efficient core utilization without runqueue starvation.</p>
+          </div>
+        </div>
+        <div class="insight">
+          <span>LIMITATIONS</span>
+          <div>
+            <h3>Scope and measurement constraints</h3>
+            <p>Four constraints bound our conclusions: (1) the trace begins at peak load (<code>0–4 h</code>) and declines monotonically, providing no pre-peak ramp-up baseline; (2) 5-minute sampling smooths out sub-second CPU bursts and tail latency; (3) <code>server_usage.csv</code> reports machine-wide aggregates without separating OS page cache from anonymous process RSS or cgroup throttling; and (4) <code>cap_mem</code> is normalized (<code>0–1</code>) rather than given in physical GiB.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="report-section" id="learning">
+        <div class="section-kicker">06 / LESSONS</div>
+        <h2>What we learned</h2>
+        <p>Connecting real datacenter telemetry to operating-system concepts highlighted four core takeaways.</p>
+        <div class="learning-grid">
+          <div>
+            <b>01</b>
+            <h3>Cross-table validation prevents false alarms</h3>
+            <p>Pairing <code>server_usage.csv</code> with <code>server_event.csv</code> separated a harmless 2-point telemetry dropout (334 nodes) from a genuine hardware fault sequence (node <code>930</code>).</p>
+          </div>
+          <div>
+            <b>02</b>
+            <h3>Averages hide burstiness vs. stickiness</h3>
+            <p>Mean utilization alone masks that peak CPU spikes are transient (only 3 nodes stay ≥ 50%), whereas memory pressure is sticky across hours.</p>
+          </div>
+          <div>
+            <b>03</b>
+            <h3>Separate OS mechanics from cluster policy</h3>
+            <p>Kernel scheduling explains rapid CPU decay and page-cache retention, while cluster bin-packing and node tiers explain bimodal load clusters.</p>
+          </div>
+          <div>
+            <b>04</b>
+            <h3>Compare load averages against core count</h3>
+            <p>Interpreting <code>load1</code> values up to 132.1 requires knowing each machine has <code>cap_cpu = 64</code> cores; true runqueue saturation is rare (0.16%).</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="report-section" id="conclusion">
+        <div class="section-kicker">07 / CONCLUSION</div>
+        <h2>Conclusion</h2>
+        <p>Across 1,310 machines and 187,963 telemetry records in the Alibaba Cluster Trace 2017, peak demand (hours 0–4) exhibits modest inter-machine inequality (Gini ≈ 0.106) structured into two workload/hardware regimes, with memory consistently exceeding CPU by a median of 22.4 percentage points. As cluster load subsides over 12 hours, time-multiplexed CPU utilization drops rapidly while resident memory remains heavily occupied—confirming that <strong>memory footprint and burst-aware scheduling, rather than steady-state CPU saturation, represent the primary resource-management constraints in production compute clusters</strong>.</p>
+      </section>
+
+      <section class="report-section" id="reproduce">
+        <div class="section-kicker">08 / CODE</div>
+        <h2>Code and reproducibility</h2>
+        <p>The raw CSV files are excluded from the repository due to file size. After downloading <code>server_usage.csv</code> and <code>server_event.csv</code> from the official Alibaba Cluster Trace 2017 repository into <code>data/</code>, run the following commands to reproduce all quality checks, metrics, and figures:</p>
+        <pre><code>python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/make_sample.py
-python -m src.analyze --input data/sample/illustrative_logs.csv --output docs/figures
-python -m unittest discover -s tests -v</code></pre><p class="subtle-note">On Windows, activate the environment with <code>.venv\Scripts\activate</code>. The CSV reader expects the demonstration format; raw Loghub data require separate parsing.</p><p><a class="pill-link" href="figures/summary.json">View generated metrics ↗</a> <a class="pill-link" href="https://github.com/isackf/oseeb310-final-report-page">Repository and README ↗</a></p></section>
-<section class="report-section" id="references"><div class="section-kicker">09 / REFERENCES</div><h2>References and team contributions</h2><ol class="refs"><li><a href="https://github.com/logpai/loghub">Loghub</a> — public collection of system logs; suggested source for student investigations, <strong>not used to produce the charts on this website</strong>.</li><li><a href="https://pandas.pydata.org/docs/">Pandas documentation</a> — dataframe operations and temporal aggregation.</li><li><a href="https://matplotlib.org/stable/">Matplotlib documentation</a> — charts and exported figures.</li></ol><div class="aside-card"><h3>Team contributions</h3><p>In an actual group submission, state each member’s specific contribution, including data preparation, coding, experiments, interpretation, and documentation.</p><p>Include all group members and distinguish their responsibilities.</p></div></section>
-<footer><span>OS Final Project · Teaching demonstration</span><span>Operating Systems · Example final-project report</span></footer></div></main></body></html>
+python week1_quality_check.py
+jupyter nbconvert --to notebook --execute --inplace explore_week1.ipynb
+jupyter nbconvert --to notebook --execute --inplace explore_week2.ipynb
+jupyter nbconvert --to notebook --execute --inplace explore_week3.ipynb</code></pre>
+        <p class="subtle-note">On Windows, activate the virtual environment with <code>.venv\Scripts\activate</code>. All generated charts are saved directly in the repository root and embedded in this report.</p>
+        <p>
+          <a class="pill-link" href="https://github.com/alibaba/clusterdata">Alibaba clusterdata source ↗</a>
+          <a class="pill-link" href="https://github.com/zuuu-svg/os-2026-alibaba-trace">Project repository and README ↗</a>
+        </p>
+      </section>
+
+      <section class="report-section" id="references">
+        <div class="section-kicker">09 / REFERENCES</div>
+        <h2>References and team contributions</h2>
+        <ol class="refs">
+          <li><a href="https://github.com/alibaba/clusterdata">Alibaba Cluster Trace Program (<code>cluster-trace-v2017</code>)</a> — production machine usage and server event dataset analyzed in this study.</li>
+          <li><a href="https://pandas.pydata.org/docs/">Pandas Documentation</a> — time-series resampling, rolling window selection, and per-machine aggregation.</li>
+          <li><a href="https://matplotlib.org/stable/">Matplotlib Documentation</a> — multi-panel distributions, scatter plots, and stacked band-shift visualizations.</li>
+        </ol>
+        <div class="aside-card">
+          <h3>Team contributions</h3>
+          <p><strong>張澤宇 (ZE YU, Student ID: 1140309)</strong> — Data quality verification (<code>week1_quality_check.py</code>), sliding-window peak selection, Week 1–3 exploratory analysis (<code>explore_week1.ipynb</code>–<code>explore_week3.ipynb</code>), OS-level interpretation, and GitHub Pages report construction.</p>
+        </div>
+      </section>
+
+      <footer>
+        <span>OS Final Project · Topic 2: Alibaba Cluster Trace Analysis</span>
+        <span>張澤宇 (1140309) · Operating Systems 2026</span>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>
