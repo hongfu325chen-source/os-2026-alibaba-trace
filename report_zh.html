@@ -1,0 +1,519 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alibaba Cluster Trace 2017 — CPU & Memory Resource Analysis | OS Final Project</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <!-- Sticky Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">OS 2026</span>
+        <span data-zh="Topic 2：CPU 與記憶體資源分析" data-en="Topic 2: CPU &amp; Memory Analysis">Topic 2：CPU 與記憶體資源分析</span>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#overview" data-zh="專題總覽" data-en="Overview">專題總覽</a>
+        <a href="#data-peak" data-zh="資料與尖峰" data-en="Data &amp; Peak">資料與尖峰</a>
+        <a href="#rq1" data-zh="RQ1 持續性" data-en="RQ1 Persistence">RQ1 持續性</a>
+        <a href="#rq2" data-zh="RQ2 錯配與 load1" data-en="RQ2 Mismatch">RQ2 錯配與 load1</a>
+        <a href="#rq3" data-zh="RQ3 區間轉移" data-en="RQ3 Shifts">RQ3 區間轉移</a>
+        <a href="#os-insights" data-zh="OS 解讀" data-en="OS Insights">OS 解讀</a>
+        <a href="#reproducibility" data-zh="重現性" data-en="Reproduce">重現性</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a class="btn-lang" href="index.html" data-zh="英文主報告 (EN)" data-en="Main Report (EN)">英文主報告 (EN)</a>
+        <button id="langToggle" class="btn-lang" type="button">EN / 繁中</button>
+        <a class="btn-slides" href="slides.html" data-zh="網頁版簡報 →" data-en="Web Slides →">網頁版簡報 →</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section id="overview" class="hero">
+    <div class="container">
+      <div class="hero-kicker" data-zh="作業系統期末專題 · Alibaba Cluster Trace 2017" data-en="Operating Systems Final Project · Alibaba Cluster Trace 2017">
+        作業系統期末專題 · Alibaba Cluster Trace 2017
+      </div>
+      <h1 data-zh="真實運算系統中的 CPU 與記憶體資源行為分析" data-en="CPU and Memory Resource Analysis in Real Computing Systems">
+        真實運算系統中的 CPU 與記憶體資源行為分析
+      </h1>
+      <p class="hero-subtitle" data-zh="透過分析 Alibaba 生產叢集 1,310 台機器、187,962 筆有效取樣紀錄，本專題量化尖峰負載波動、資源不對稱錯配與離峰釋放落差，並釐清「單機 OS 核心排程行為」與「叢集排程器決策」之間的界線。" data-en="Analyzing 187,962 valid telemetry samples across 1,310 production machines in the Alibaba Cluster Trace 2017, we quantify peak variability, asymmetric CPU-memory mismatch, and post-peak retention while separating single-machine OS behavior from cluster-scheduler policies.">
+        透過分析 Alibaba 生產叢集 1,310 台機器、187,962 筆有效取樣紀錄，本專題量化尖峰負載波動、資源不對稱錯配與離峰釋放落差，並釐清「單機 OS 核心排程行為」與「叢集排程器決策」之間的界線。
+      </p>
+
+      <div class="hero-meta-row">
+        <span class="meta-pill" data-zh="資料涵蓋：1,310 台使用中機器 / 1,313 台事件清單" data-en="Inventory: 1,310 active / 1,313 event machines">資料涵蓋：1,310 台使用中機器 / 1,313 台事件清單</span>
+        <span class="meta-pill" data-zh="時間跨度：39,600–82,500s（11.9 小時，每 5 分鐘）" data-en="Window: 39,600–82,500 s (11.9 h, 5-min sampling)">時間跨度：39,600–82,500s（11.9 小時，每 5 分鐘）</span>
+        <span class="meta-pill" data-zh="硬體規格：全數 64 CPU 核心（cap_cpu = 64）" data-en="Hardware: All 64 CPU cores (cap_cpu = 64)">硬體規格：全數 64 CPU 核心（cap_cpu = 64）</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label" data-zh="尖峰（0–4h）平均 CPU / 記憶體" data-en="Peak (0–4h) Mean CPU / Mem">尖峰（0–4h）平均 CPU / 記憶體</div>
+          <div class="kpi-value cpu">34.8% <span style="color:var(--ink-subtle);font-weight:500;">/</span> <span style="color:var(--mem);">54.4%</span></div>
+          <div class="kpi-detail" data-zh="視窗外降為 22.4% CPU 與 46.3% 記憶體" data-en="Drops to 22.4% CPU &amp; 46.3% Mem outside peak">視窗外降為 22.4% CPU 與 46.3% 記憶體</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-zh="高記憶體黏著 vs. 高 CPU 突發" data-en="Persistent Mem vs. Bursty CPU">高記憶體黏著 vs. 高 CPU 突發</div>
+          <div class="kpi-value mem">403 <span style="font-size:1rem;font-weight:600;color:var(--ink-subtle);">vs.</span> 3</div>
+          <div class="kpi-detail" data-zh="過半尖峰時間維持 Mem&ge;60%（403 台）vs. CPU&ge;50%（3 台）" data-en="&ge;50% peak time at Mem&ge;60% (403) vs. CPU&ge;50% (3)">過半尖峰時間維持 Mem&ge;60%（403 台）vs. CPU&ge;50%（3 台）</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-zh="不對稱資源錯配" data-en="Asymmetric Mismatch">不對稱資源錯配</div>
+          <div class="kpi-value danger">0 / 1,310</div>
+          <div class="kpi-detail" data-zh="無任何機器平均 CPU &gt; 記憶體；20.8% 差距達 25 pp+" data-en="Zero nodes have Mean CPU &gt; Mem; 20.8% gap &ge; 25 pp">無任何機器平均 CPU &gt; 記憶體；20.8% 差距達 25 pp+</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-zh="64 核心佇列飽和樣本" data-en="64-Core Runqueue Saturation">64 核心佇列飽和樣本</div>
+          <div class="kpi-value teal">0.16%</div>
+          <div class="kpi-detail" data-zh="僅 297 / 187,962 筆樣本出現 load1 &gt; 64（84 台）" data-en="Only 297 / 187,962 samples exceed load1 &gt; 64 (84 nodes)">僅 297 / 187,962 筆樣本出現 load1 &gt; 64（84 台）</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 1: Data Exploration & Peak Window -->
+  <section id="data-peak" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" data-zh="Task 1 &amp; Week 2 · 資料品質與雙峰尖峰" data-en="Task 1 &amp; Week 2 · Data Quality &amp; Peak Window">Task 1 &amp; Week 2 · 資料品質與雙峰尖峰</span>
+        <h2 data-zh="資料完整性驗證、尖峰視窗選定與雙峰分群" data-en="Data Integrity, Sliding Peak Window &amp; Bimodal Split">資料完整性驗證、尖峰視窗選定與雙峰分群</h2>
+        <p class="section-lead" data-zh="我們先驗證原始資料的缺失規律與硬體規格，並以 4 小時（48 點）滑動視窗選出全叢集平均 CPU 最高的 0–4 小時作為尖峰基準。" data-en="We audit missing telemetry timestamps and hardware capacities via server_event.csv, then apply a 4-hour (48-sample) sliding window to isolate hours 0–4 as the highest-CPU window.">
+          我們先驗證原始資料的缺失規律與硬體規格，並以 4 小時（48 點）滑動視窗選出全叢集平均 CPU 最高的 0–4 小時作為尖峰基準。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 data-zh="資料品質稽核（補齊 Week 1 待確認項）" data-en="Data Quality Audit (Resolving Week 1 Open Items)">資料品質稽核（補齊 Week 1 待確認項）</h3>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr>
+                  <th data-zh="總筆數 / 清理後" data-en="Raw / Valid Samples">總筆數 / 清理後</th>
+                  <td data-zh="187,963 筆（僅 1 筆 <code>machine_id=618</code> 含空值，清理後 187,962 筆）" data-en="187,963 raw (1 row with NaNs on <code>machine_id=618</code>; 187,962 valid)">187,963 筆（僅 1 筆 <code>machine_id=618</code> 含空值，清理後 187,962 筆）</td>
+                </tr>
+                <tr>
+                  <th data-zh="同步缺漏時間點" data-en="Synchronized Dropout">同步缺漏時間點</th>
+                  <td data-zh="335 台不滿 144 筆機器中，334 台同缺 <code>50100s</code> 與 <code>54300s</code>（監控同步漏收約 25.5%）" data-en="334 of 335 incomplete nodes miss identical timestamps (<code>50100s</code> &amp; <code>54300s</code>)">335 台不滿 144 筆機器中，334 台同缺 <code>50100s</code> 與 <code>54300s</code>（監控同步漏收約 25.5%）</td>
+                </tr>
+                <tr>
+                  <th data-zh="3 台無 usage 機器" data-en="3 Nodes Absent in Usage">3 台無 usage 機器</th>
+                  <td data-zh="比對 <code>server_event.csv</code>：<code>930</code> 連續回報 12 次 <code>softerror (machine_fail)</code>；<code>149</code> 與 <code>602</code> 僅在 <code>t=0</code> 有 <code>add</code>" data-en="<code>server_event.csv</code>: node <code>930</code> logged 12 <code>softerror (machine_fail)</code> events; <code>149</code> &amp; <code>602</code> only logged <code>add</code> at <code>t=0</code>">比對 <code>server_event.csv</code>：<code>930</code> 連續回報 12 次 <code>softerror (machine_fail)</code>；<code>149</code> 與 <code>602</code> 僅在 <code>t=0</code> 有 <code>add</code></td>
+                </tr>
+                <tr>
+                  <th data-zh="硬體規格分布" data-en="Hardware Capacity">硬體規格分布</th>
+                  <td data-zh="1,313 台全為 <code>cap_cpu = 64</code> 核心；<code>cap_mem</code> 為 ~0.69（1,300 台）、1.0（12 台）、~0.57（1 台）" data-en="All 1,313 nodes have <code>cap_cpu = 64</code> cores; <code>cap_mem</code>: ~0.69 (1,300), 1.0 (12), ~0.57 (1)">1,313 台全為 <code>cap_cpu = 64</code> 核心；<code>cap_mem</code> 為 ~0.69（1,300 台）、1.0（12 台）、~0.57（1 台）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-zh="尖峰存取期間與雙峰分群觀察" data-en="Peak Access Window &amp; Bimodal Observations">尖峰存取期間與雙峰分群觀察</h3>
+          <ul class="bullet-list">
+            <li data-zh="<strong>尖峰選定（0–4 小時）：</strong>全叢集平均 CPU 自開頭一路緩降，4 小時滑動視窗最大值落在 <code>0.00h – 4.00h</code>，窗內平均 CPU <code>34.8%</code>、記憶體 <code>54.4%</code>（視窗外為 <code>22.4%</code> 與 <code>46.3%</code>）。" data-en="<strong>Peak Selection (0–4 h):</strong> Cluster CPU declines from t=0, placing the max 4-hour sliding window at <code>0.00–4.00h</code> (<code>34.8%</code> CPU / <code>54.4%</code> Mem vs. <code>22.4%</code> / <code>46.3%</code> outside).">
+              <strong>尖峰選定（0–4 小時）：</strong>全叢集平均 CPU 自開頭一路緩降，4 小時滑動視窗最大值落在 <code>0.00h – 4.00h</code>，窗內平均 CPU <code>34.8%</code>、記憶體 <code>54.4%</code>（視窗外為 <code>22.4%</code> 與 <code>46.3%</code>）。
+            </li>
+            <li data-zh="<strong>記憶體全程高於 CPU：</strong>全 144 個時間點中，<code>記憶體 − CPU</code> 差距中位數為 <code>22.4</code> 個百分點（四分位距 <code>20.1–25.0</code>，全距 <code>6.5–34.3</code>）。" data-en="<strong>Memory Exceeds CPU Throughout:</strong> Across all 144 timestamps, median <code>Mem − CPU</code> gap is <code>22.4 pp</code> (IQR <code>20.1–25.0</code>, full range <code>6.5–34.3</code>).">
+              <strong>記憶體全程高於 CPU：</strong>全 144 個時間點中，<code>記憶體 − CPU</code> 差距中位數為 <code>22.4</code> 個百分點（四分位距 <code>20.1–25.0</code>，全距 <code>6.5–34.3</code>）。
+            </li>
+            <li data-zh="<strong>雙峰分布（Week 2）：</strong>尖峰期間 CPU 明顯分裂為 <code>22–27%</code> 次群（約 188 台）與 <code>28–50%</code> 主群（約 1,094 台）；記憶體亦集中於 <code>30–40%</code> 與 <code>45–75%</code> 兩群。" data-en="<strong>Bimodal Split (Week 2):</strong> Peak per-machine CPU splits into a <code>22–27%</code> secondary cluster (~188 nodes) and a <code>28–50%</code> main cluster (~1,094 nodes); memory clusters around <code>30–40%</code> and <code>45–75%</code>.">
+              <strong>雙峰分布（Week 2）：</strong>尖峰期間 CPU 明顯分裂為 <code>22–27%</code> 次群（約 188 台）與 <code>28–50%</code> 主群（約 1,094 台）；記憶體亦集中於 <code>30–40%</code> 與 <code>45–75%</code> 兩群。
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="figure-card">
+          <button class="figure-btn" type="button">
+            <img src="week1_peak_window.png" alt="Cluster-Wide Average Utilization with Selected Peak Window" />
+          </button>
+          <div class="figure-caption">
+            <span data-zh="圖 1：12 小時全叢集平均 CPU / 記憶體趨勢與選定之 0–4h 尖峰視窗" data-en="Fig. 1: Cluster-wide 12h CPU &amp; memory utilization with selected 0–4h peak window">圖 1：12 小時全叢集平均 CPU / 記憶體趨勢與選定之 0–4h 尖峰視窗</span>
+            <span class="zoom-hint" data-zh="點擊放大" data-en="Click to zoom">點擊放大</span>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <button class="figure-btn" type="button">
+            <img src="week1_records_per_machine.png" alt="Records per Machine in server_usage.csv" />
+          </button>
+          <div class="figure-caption">
+            <span data-zh="圖 2：每台機器紀錄筆數分布（多數完整 144 筆，333 台為 142 筆）" data-en="Fig. 2: Records per machine distribution (majority 144, 333 nodes at 142)">圖 2：每台機器紀錄筆數分布（多數完整 144 筆，333 台為 142 筆）</span>
+            <span class="zoom-hint" data-zh="點擊放大" data-en="Click to zoom">點擊放大</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <button class="figure-btn" type="button">
+          <img src="week2_peak_resource_dist.png" alt="Per-Machine Mean CPU and Memory Utilization during Peak 0-4h" />
+        </button>
+        <div class="figure-caption">
+          <span data-zh="圖 3：尖峰視窗（0–4h）各機器平均 CPU（左）與記憶體（右）雙峰分布" data-en="Fig. 3: Peak (0–4h) per-machine mean CPU (left) and memory (right) bimodal distributions">圖 3：尖峰視窗（0–4h）各機器平均 CPU（左）與記憶體（右）雙峰分布</span>
+          <span class="zoom-hint" data-zh="點擊放大" data-en="Click to zoom">點擊放大</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: RQ1 -->
+  <section id="rq1" class="section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" data-zh="RQ1 · 負載波動、持續性與不平衡" data-en="RQ1 · Variability, Persistence &amp; Inequality">RQ1 · 負載波動、持續性與不平衡</span>
+        <h2 data-zh="高 CPU 是短暫突發，高記憶體則是長期駐留" data-en="High CPU Is Bursty, While High Memory Is Persistent">高 CPU 是短暫突發，高記憶體則是長期駐留</h2>
+        <p class="section-lead" data-zh="機器之間的平均值不平衡程度屬溫和分散（Gini 約 0.106），主因來自雙峰分群而非少數機器極端獨佔；但「尖峰持續時間」呈現截然不同的資源特性。" data-en="Cross-machine mean inequality is modest (Gini ~0.106), reflecting the bimodal split rather than extreme tail dominance—yet peak persistence diverges sharply between CPU and memory.">
+          機器之間的平均值不平衡程度屬溫和分散（Gini 約 0.106），主因來自雙峰分群而非少數機器極端獨佔；但「尖峰持續時間」呈現截然不同的資源特性。
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3 data-zh="機器間不平衡度（0–4h）" data-en="Inter-Machine Inequality (0–4h)">機器間不平衡度（0–4h）</h3>
+          <p data-zh="CPU 平均標準差為 <code>4.96 pp</code>（中位數 <code>4.84</code>、範圍 <code>0.01–9.89</code>），記憶體平均標準差為 <code>4.45 pp</code>。" data-en="Per-machine CPU std. dev. averages <code>4.96 pp</code> (median <code>4.84</code>, range <code>0.01–9.89</code>); memory std. dev. averages <code>4.45 pp</code>.">
+            CPU 平均標準差為 <code>4.96 pp</code>（中位數 <code>4.84</code>、範圍 <code>0.01–9.89</code>），記憶體平均標準差為 <code>4.45 pp</code>。
+          </p>
+          <p data-zh="<strong>Gini 係數：</strong>CPU <code>0.1062</code>、Memory <code>0.1054</code>；<strong>P90/P10 比值：</strong>CPU <code>1.78</code>、Memory <code>1.92</code>。" data-en="<strong>Gini:</strong> CPU <code>0.1062</code>, Memory <code>0.1054</code>; <strong>P90/P10:</strong> CPU <code>1.78</code>, Memory <code>1.92</code>.">
+            <strong>Gini 係數：</strong>CPU <code>0.1062</code>、Memory <code>0.1054</code>；<strong>P90/P10 比值：</strong>CPU <code>1.78</code>、Memory <code>1.92</code>。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3 data-zh="CPU：短暫突發 + 低負載共存" data-en="CPU: Bursty Peaks + Quiet Nodes">CPU：短暫突發 + 低負載共存</h3>
+          <p data-zh="雖有 <strong>467 台</strong>機器曾觸及 <code>CPU &ge; 50%</code>（<strong>47 台</strong>曾達 <code>&ge; 60%</code>），但僅 <strong>3 台</strong>維持過半尖峰時間 <code>&ge; 50%</code>（<strong>0 台</strong>維持 <code>&ge; 60%</code>）。" data-en="While <strong>467 machines</strong> hit <code>CPU &ge; 50%</code> (<strong>47</strong> hit <code>&ge; 60%</code>), only <strong>3</strong> sustain <code>&ge; 50%</code> for &ge;50% of peak hours (<strong>0</strong> at <code>&ge; 60%</code>).">
+            雖有 <strong>467 台</strong>機器曾觸及 <code>CPU &ge; 50%</code>（<strong>47 台</strong>曾達 <code>&ge; 60%</code>），但僅 <strong>3 台</strong>維持過半尖峰時間 <code>&ge; 50%</code>（<strong>0 台</strong>維持 <code>&ge; 60%</code>）。
+          </p>
+          <p data-zh="同時有 <strong>17 台</strong>機器在 <code>&ge; 80%</code> 尖峰取樣期間維持 <code>CPU &le; 20%</code>，證實長期低負載與突發高負載機器並存。" data-en="Meanwhile, <strong>17 machines</strong> stay at <code>CPU &le; 20%</code> for <code>&ge; 80%</code> of peak samples.">
+            同時有 <strong>17 台</strong>機器在 <code>&ge; 80%</code> 尖峰取樣期間維持 <code>CPU &le; 20%</code>，證實長期低負載與突發高負載機器並存。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3 data-zh="記憶體：長期駐留壓力" data-en="Memory: Long-Lived Residency">記憶體：長期駐留壓力</h3>
+          <p data-zh="多達 <strong>403 台（30.8%）</strong>機器在過半尖峰時間維持 <code>Mem &ge; 60%</code>，其中 <strong>51 台</strong>更達到全程 100% 維持。" data-en="<strong>403 machines (30.8%)</strong> remain at <code>Mem &ge; 60%</code> for &ge;50% of peak hours, including <strong>51 machines</strong> at 100% of peak samples.">
+            多達 <strong>403 台（30.8%）</strong>機器在過半尖峰時間維持 <code>Mem &ge; 60%</code>，其中 <strong>51 台</strong>更達到全程 100% 維持。
+          </p>
+          <p data-zh="另有 <strong>14 台</strong>機器在過半尖峰時間維持 <code>Mem &ge; 70%</code>，突顯記憶體較 CPU 更難快速騰空。" data-en="Another <strong>14 machines</strong> stay at <code>Mem &ge; 70%</code> for &ge;50% of the peak window.">
+            另有 <strong>14 台</strong>機器在過半尖峰時間維持 <code>Mem &ge; 70%</code>，突顯記憶體較 CPU 更難快速騰空。
+          </p>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <button class="figure-btn" type="button">
+          <img src="week3_rq1_variability_persistence.png" alt="RQ1 CPU Mean vs Variability and High Load Persistence" />
+        </button>
+        <div class="figure-caption">
+          <span data-zh="圖 4（RQ1）：左為尖峰期 CPU 平均 vs. 標準差（紅線為 ~27% 雙峰切分）；右為高 CPU (&ge;50%) 與高記憶體 (&ge;60%) 持續時間比例直方圖" data-en="Fig. 4 (RQ1): Left—Peak CPU mean vs. std. dev. (~27% bimodal split); Right—Persistence histogram for CPU &ge;50% vs. Memory &ge;60%">圖 4（RQ1）：左為尖峰期 CPU 平均 vs. 標準差（紅線為 ~27% 雙峰切分）；右為高 CPU (&ge;50%) 與高記憶體 (&ge;60%) 持續時間比例直方圖</span>
+          <span class="zoom-hint" data-zh="點擊放大" data-en="Click to zoom">點擊放大</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: RQ2 -->
+  <section id="rq2" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" data-zh="RQ2 · 相關性、資源錯配與 Runqueue" data-en="RQ2 · Correlation, Mismatch &amp; Runqueue">RQ2 · 相關性、資源錯配與 Runqueue</span>
+        <h2 data-zh="CPU 與記憶體不對稱錯配，與 64 核心 Runqueue 飽和實證" data-en="Asymmetric CPU–Memory Mismatch &amp; 64-Core Runqueue Evidence">CPU 與記憶體不對稱錯配，與 64 核心 Runqueue 飽和實證</h2>
+        <p class="section-lead" data-zh="點選不同叢集分層，查看為何全域高相關其實是由雙峰結構所拉動，以及記憶體如何先於 CPU 成為節點配置瓶頸。" data-en="Explore how global correlation drops sharply within the main cluster, why mismatch overwhelmingly tilts toward memory, and how 5-min CPU relates to 1-min load1.">
+          點選不同叢集分層，查看為何全域高相關其實是由雙峰結構所拉動，以及記憶體如何先於 CPU 成為節點配置瓶頸。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 data-zh="互動式分群相關性檢視器" data-en="Interactive Regime Correlation Explorer">互動式分群相關性檢視器</h3>
+          <div class="segmented" style="margin-bottom:16px;">
+            <button class="seg-btn active" type="button" data-regime="all" data-zh="全叢集 (1,310)" data-en="All (1,310)">全叢集 (1,310)</button>
+            <button class="seg-btn" type="button" data-regime="main" data-zh="主群 >=27% (1,098)" data-en="Main >=27% (1,098)">主群 >=27% (1,098)</button>
+            <button class="seg-btn" type="button" data-regime="low" data-zh="次群 <27% (212)" data-en="Low <27% (212)">次群 <27% (212)</button>
+            <button class="seg-btn" type="button" data-regime="highmem" data-zh="高記憶體池 (12)" data-en="cap_mem=1.0 (12)">高記憶體池 (12)</button>
+          </div>
+          <div id="regimeDetails"></div>
+        </div>
+
+        <div class="card">
+          <h3 data-zh="不對稱錯配與 load1 核心門檻統計" data-en="Asymmetric Mismatch &amp; load1 Core Threshold">不對稱錯配與 load1 核心門檻統計</h3>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr>
+                  <th data-zh="平均 CPU &gt; 記憶體" data-en="Mean CPU &gt; Mem">平均 CPU &gt; 記憶體</th>
+                  <td><strong>0 / 1,310</strong> (0.0%)</td>
+                </tr>
+                <tr>
+                  <th data-zh="差距 (Mem − CPU) &ge; 25 pp" data-en="Gap (Mem − CPU) &ge; 25 pp">差距 (Mem − CPU) &ge; 25 pp</th>
+                  <td><strong data-zh="273 台 (20.8%)" data-en="273 nodes (20.8%)">273 台 (20.8%)</strong></td>
+                </tr>
+                <tr>
+                  <th data-zh="高 Mem 中低 CPU (Mem&ge;55% &amp; CPU&lt;35%)" data-en="High-Mem / Low-CPU (Mem&ge;55%, CPU&lt;35%)">高 Mem 中低 CPU (Mem&ge;55% &amp; CPU&lt;35%)</th>
+                  <td><strong data-zh="185 台 (14.1%)" data-en="185 nodes (14.1%)">185 台 (14.1%)</strong></td>
+                </tr>
+                <tr>
+                  <th data-zh="高 CPU 低 Mem (CPU&ge;35% &amp; Mem&lt;45%)" data-en="High-CPU / Low-Mem (CPU&ge;35%, Mem&lt;45%)">高 CPU 低 Mem (CPU&ge;35% &amp; Mem&lt;45%)</th>
+                  <td><strong data-zh="3 台 (0.2%)" data-en="3 nodes (0.2%)">3 台 (0.2%)</strong></td>
+                </tr>
+                <tr>
+                  <th data-zh="util_cpu vs. load1 相關 / 飽和樣本" data-en="util_cpu vs. load1 / Saturation">util_cpu vs. load1 相關 / 飽和樣本</th>
+                  <td data-zh="<code>r = 0.926</code>；<code>load1 &gt; 64</code> 僅 <strong>297 筆 (0.16%)</strong>，其平均 CPU <code>53.9%</code>（最低 <code>30.9%</code>）、Disk <code>44.5%</code>" data-en="<code>r = 0.926</code>; <code>load1 &gt; 64</code> in <strong>297 samples (0.16%)</strong> with mean CPU <code>53.9%</code> (min <code>30.9%</code>), Disk <code>44.5%</code>"><code>r = 0.926</code>；<code>load1 &gt; 64</code> 僅 <strong>297 筆 (0.16%)</strong>，其平均 CPU <code>53.9%</code>（最低 <code>30.9%</code>）、Disk <code>44.5%</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <button class="figure-btn" type="button">
+          <img src="week3_rq2_cpu_mem_mismatch.png" alt="RQ2 Peak Mean CPU vs Memory Mismatch and 5-Min CPU vs load1" />
+        </button>
+        <div class="figure-caption">
+          <span data-zh="圖 5（RQ2）：左為尖峰平均 CPU vs. 記憶體（紅鑽石為 12 台 cap_mem=1.0 節點）；右為全體 5 分鐘 CPU vs. load1 與 64 核心飽和門檻" data-en="Fig. 5 (RQ2): Left—Peak CPU vs. memory mismatch (red diamonds: 12 cap_mem=1.0 nodes); Right—5-min CPU vs. 1-min load1 against the 64-core threshold">圖 5（RQ2）：左為尖峰平均 CPU vs. 記憶體（紅鑽石為 12 台 cap_mem=1.0 節點）；右為全體 5 分鐘 CPU vs. load1 與 64 核心飽和門檻</span>
+          <span class="zoom-hint" data-zh="點擊放大" data-en="Click to zoom">點擊放大</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: RQ3 -->
+  <section id="rq3" class="section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" data-zh="RQ3 · 跨時段使用率區間轉移" data-en="RQ3 · Cross-Window Utilization Band Shifts">RQ3 · 跨時段使用率區間轉移</span>
+        <h2 data-zh="CPU 隨離峰迅速歸低，記憶體則高度黏著於 40–60% 區間" data-en="CPU Drops Rapidly Off-Peak While Memory Stays Sticky in 40–60%">CPU 隨離峰迅速歸低，記憶體則高度黏著於 40–60% 區間</h2>
+        <p class="section-lead" data-zh="分區門檻設計對應雙峰分布結構：CPU 採 &lt;25% / 25–40% / &ge;40%，記憶體採 &lt;40% / 40–60% / &ge;60%，追蹤 0–4h、4–8h 與 8–12h 三時段機器比例變化。" data-en="Grounded in the bimodal boundaries (CPU: &lt;25% / 25–40% / &ge;40%; Memory: &lt;40% / 40–60% / &ge;60%), we track machine share transitions across 0–4h, 4–8h, and 8–12h.">
+          分區門檻設計對應雙峰分布結構：CPU 採 &lt;25% / 25–40% / &ge;40%，記憶體採 &lt;40% / 40–60% / &ge;60%，追蹤 0–4h、4–8h 與 8–12h 三時段機器比例變化。
+        </p>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <h3 style="margin:0;" data-zh="互動式區間轉移瀏覽器（0–4h → 4–8h → 8–12h）" data-en="Interactive Band-Shift Explorer (0–4h → 4–8h → 8–12h)">互動式區間轉移瀏覽器（0–4h → 4–8h → 8–12h）</h3>
+          <div class="segmented">
+            <button class="seg-btn active" type="button" data-band-metric="cpu" data-zh="CPU 使用率區間" data-en="CPU Bands">CPU 使用率區間</button>
+            <button class="seg-btn" type="button" data-band-metric="mem" data-zh="記憶體使用率區間" data-en="Memory Bands">記憶體使用率區間</button>
+          </div>
+        </div>
+
+        <div id="bandBars" class="band-panel"></div>
+        <div id="bandLegend" class="band-legend"></div>
+        <div id="bandNote" class="callout"></div>
+      </div>
+
+      <div class="figure-card">
+        <button class="figure-btn" type="button">
+          <img src="week3_rq3_band_shifts.png" alt="RQ3 CPU and Memory Band Shifts Across Windows" />
+        </button>
+        <div class="figure-caption">
+          <span data-zh="圖 6（RQ3）：0–4h（Peak）、4–8h（Mid）與 8–12h（Late）低 / 中 / 高 CPU 與記憶體區間機器比例轉移" data-en="Fig. 6 (RQ3): Share of machines in Low/Medium/High CPU and Memory bands across 0–4h, 4–8h, and 8–12h">圖 6（RQ3）：0–4h（Peak）、4–8h（Mid）與 8–12h（Late）低 / 中 / 高 CPU 與記憶體區間機器比例轉移</span>
+          <span class="zoom-hint" data-zh="點擊放大" data-en="Click to zoom">點擊放大</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: OS Interpretation & Limitations -->
+  <section id="os-insights" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" data-zh="Task 4 · 作業系統機制與限制" data-en="Task 4 · OS Mechanics &amp; Limitations">Task 4 · 作業系統機制與限制</span>
+        <h2 data-zh="單機 OS 核心行為 vs. 叢集排程器決策" data-en="Single-Machine OS Behavior vs. Cluster Scheduler Decisions">單機 OS 核心行為 vs. 叢集排程器決策</h2>
+        <p class="section-lead" data-zh="必須區分資源曲線背後的兩層控制迴圈：單機 Linux 核心管理微秒至分鐘級排程與記憶體快取，而叢集排程器負責節點池化與容器預留。" data-en="Understanding cluster telemetry requires separating single-machine kernel mechanisms from cluster-level placement and reservation policies.">
+          必須區分資源曲線背後的兩層控制迴圈：單機 Linux 核心管理微秒至分鐘級排程與記憶體快取，而叢集排程器負責節點池化與容器預留。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <span class="os-badge kernel" data-zh="單機作業系統層級 (Single-Machine OS)" data-en="Single-Machine OS Level">單機作業系統層級 (Single-Machine OS)</span>
+          <ul class="bullet-list">
+            <li data-zh="<strong>CPU 即時分時多工：</strong>CPU 週期無法囤積，只要可執行執行緒進入睡眠或結束，核心排程器立刻切入 idle，造成離峰低 CPU 比例暴增至 <code>78.5%</code>。" data-en="<strong>Instantaneous CPU Time-Multiplexing:</strong> Kernel schedulers drop immediately to idle when runnable threads block or finish, driving Low-CPU nodes to <code>78.5%</code> off-peak.">
+              <strong>CPU 即時分時多工：</strong>CPU 週期無法囤積，只要可執行執行緒進入睡眠或結束，核心排程器立刻切入 idle，造成離峰低 CPU 比例暴增至 <code>78.5%</code>。
+            </li>
+            <li data-zh="<strong>記憶體狀態駐留與 Page Cache：</strong>Process heap 惰性回收、常駐容器與 Linux Page Cache（檔案快取）在負載退去後不會主動釋放，使 <code>71.1%</code> 機器在離峰仍停留在 <code>40–60%</code> 記憶體區間。" data-en="<strong>Memory Residency &amp; Page Cache:</strong> Lazy heap freeing, long-lived containers, and OS page cache keep physical pages occupied unless reclaimed, holding <code>71.1%</code> of nodes at <code>40–60%</code> memory.">
+              <strong>記憶體狀態駐留與 Page Cache：</strong>Process heap 惰性回收、常駐容器與 Linux Page Cache（檔案快取）在負載退去後不會主動釋放，使 <code>71.1%</code> 機器在離峰仍停留在 <code>40–60%</code> 記憶體區間。
+            </li>
+            <li data-zh="<strong>微突發與 5 分鐘平均平滑：</strong>1 分鐘 <code>load1</code> 能捕捉執行緒喚醒風暴，出現 <code>load1 &gt; 64</code> 時 5 分鐘平均 CPU 最低僅 <code>30.9%</code>（平均 <code>53.9%</code>）。" data-en="<strong>Micro-Bursts vs. 5-Min Smoothing:</strong> 1-min <code>load1</code> captures wakeup storms even when 5-min average CPU is moderate (min <code>30.9%</code>, mean <code>53.9%</code> among <code>load1 &gt; 64</code> rows).">
+              <strong>微突發與 5 分鐘平均平滑：</strong>1 分鐘 <code>load1</code> 能捕捉執行緒喚醒風暴，出現 <code>load1 &gt; 64</code> 時 5 分鐘平均 CPU 最低僅 <code>30.9%</code>（平均 <code>53.9%</code>）。
+            </li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <span class="os-badge cluster" data-zh="叢集排程器層級 (Cluster Scheduler)" data-en="Cluster Scheduler Level">叢集排程器層級 (Cluster Scheduler)</span>
+          <ul class="bullet-list">
+            <li data-zh="<strong>異質資源池與隔離策略：</strong>雙峰次群（~23% CPU / ~33% Mem）與 12 台低負載 <code>cap_mem = 1.0</code> 節點（平均 CPU <code>9.3%</code>、記憶體 <code>29.0%</code>），顯示叢集依工作負載與硬體等級劃分資源池與預留額度。" data-en="<strong>Heterogeneous Pools &amp; Isolation:</strong> The bimodal split and 12 underutilized <code>cap_mem = 1.0</code> nodes (mean <code>9.3%</code> CPU, <code>29.0%</code> Mem) reflect scheduler pool isolation and capacity reservations.">
+              <strong>異質資源池與隔離策略：</strong>雙峰次群（~23% CPU / ~33% Mem）與 12 台低負載 <code>cap_mem = 1.0</code> 節點（平均 CPU <code>9.3%</code>、記憶體 <code>29.0%</code>），顯示叢集依工作負載與硬體等級劃分資源池與預留額度。
+            </li>
+            <li data-zh="<strong>記憶體先於 CPU 形成配置瓶頸：</strong>無任何機器平均 CPU 高於記憶體，且 <code>20.8%</code> 機器記憶體比 CPU 高出 25 個百分點以上，代表共置（co-location）排程常受限於記憶體預留上限，使 CPU 留有較大餘裕。" data-en="<strong>Memory-First Packing Bottleneck:</strong> With <code>0</code> nodes having Mean CPU &gt; Mem and <code>20.8%</code> having <code>Mem − CPU &ge; 25 pp</code>, static memory reservations constrain co-location before CPU saturates.">
+              <strong>記憶體先於 CPU 形成配置瓶頸：</strong>無任何機器平均 CPU 高於記憶體，且 <code>20.8%</code> 機器記憶體比 CPU 高出 25 個百分點以上，代表共置（co-location）排程常受限於記憶體預留上限，使 CPU 留有較大餘裕。
+            </li>
+          </ul>
+
+          <div class="callout warn" data-zh="<strong>為何高使用率 ≠ 使用者體驗變差？</strong> 全叢集僅 <code>0.16%</code> 樣本突破 64 核心 Runqueue 飽和線；只要 <code>load1 &le; 64</code>，代表沒有明顯行程排隊搶核，較高的穩態 CPU 使用率反而反映良好的算力效率而非效能崩壞。" data-en="<strong>Why High Utilization ≠ Poor Performance:</strong> Only <code>0.16%</code> of samples exceed the 64-core runqueue threshold. Below <code>load1 = 64</code>, steady high CPU utilization indicates efficient core utilization rather than runqueue starvation.">
+            <strong>為何高使用率 ≠ 使用者體驗變差？</strong> 全叢集僅 <code>0.16%</code> 樣本突破 64 核心 Runqueue 飽和線；只要 <code>load1 &le; 64</code>，代表沒有明顯行程排隊搶核，較高的穩態 CPU 使用率反而反映良好的算力效率而非效能崩壞。
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:22px;">
+        <h3 data-zh="研究限制（Study Limitations）" data-en="Study Limitations">研究限制（Study Limitations）</h3>
+        <div class="grid-2" style="margin-top:10px;">
+          <ul class="bullet-list">
+            <li data-zh="<strong>缺乏尖峰前基線：</strong>Trace 自 <code>t = 0h</code> 起便持續遞減，<code>0–4h</code> 僅屬資料窗口內的相對高峰，無法對照尖峰前爬升期。" data-en="<strong>No Pre-Peak Baseline:</strong> Utilization declines from <code>t = 0h</code>, so <code>0–4h</code> is a relative peak within the observed 11.9 h window.">
+              <strong>缺乏尖峰前基線：</strong>Trace 自 <code>t = 0h</code> 起便持續遞減，<code>0–4h</code> 僅屬資料窗口內的相對高峰，無法對照尖峰前爬升期。
+            </li>
+            <li data-zh="<strong>5 分鐘取樣粒度限制：</strong>無法直接觀測毫秒至秒級的微突發與請求尾端延遲（tail latency）。" data-en="<strong>5-Minute Aggregation:</strong> Sub-second CPU spikes and request tail latencies are smoothed out by 5-minute intervals.">
+              <strong>5 分鐘取樣粒度限制：</strong>無法直接觀測毫秒至秒級的微突發與請求尾端延遲（tail latency）。
+            </li>
+          </ul>
+          <ul class="bullet-list">
+            <li data-zh="<strong>缺少行程與容器層拆解：</strong>總記憶體未區分 Linux Page Cache 與行程 RSS，亦無個別容器 <code>cgroup</code> 限流數據。" data-en="<strong>No Process/Container Breakdown:</strong> Machine totals do not separate kernel page cache from process RSS or per-container cgroup throttling.">
+              <strong>缺少行程與容器層拆解：</strong>總記憶體未區分 Linux Page Cache 與行程 RSS，亦無個別容器 <code>cgroup</code> 限流數據。
+            </li>
+            <li data-zh="<strong>標準化容量單位：</strong><code>cap_mem</code> 以 <code>0–1</code> 比例呈現，缺乏實際 GiB 實體記憶體對照。" data-en="<strong>Normalized Capacity:</strong> <code>cap_mem</code> is normalized to <code>0–1</code> without physical GiB units.">
+              <strong>標準化容量單位：</strong><code>cap_mem</code> 以 <code>0–1</code> 比例呈現，缺乏實際 GiB 實體記憶體對照。
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Reproducibility & Presentation Files -->
+  <section id="reproducibility" class="section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" data-zh="Week 4 · 重現性測試與專題檔案" data-en="Week 4 · Reproducibility &amp; Deliverables">Week 4 · 重現性測試與專題檔案</span>
+        <h2 data-zh="一鍵重現測試、簡報資源與 GitHub Pages 部署" data-en="One-Command Reproducibility, Presentation &amp; Deployment">一鍵重現測試、簡報資源與 GitHub Pages 部署</h2>
+        <p class="section-lead" data-zh="所有分析腳本與筆記本皆已通過非互動式從頭重跑測試，確保圖表與統計數字完全可重現。" data-en="All scripts and notebooks have been verified end-to-end from a clean non-interactive run to ensure every metric and chart is reproducible.">
+          所有分析腳本與筆記本皆已通過非互動式從頭重跑測試，確保圖表與統計數字完全可重現。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 data-zh="重現性驗證指令" data-en="Reproducibility Verification Command">重現性驗證指令</h3>
+          <p data-zh="依序下載官方資料放置於 <code>data/</code> 後，安裝套件並執行 <code>reproduce_all.py</code> 即可重跑品質檢查腳本與 Week 1–3 全部 Notebooks：" data-en="After placing the dataset under <code>data/</code>, install dependencies and run <code>reproduce_all.py</code> to verify all scripts, notebooks, and 7 figures:">
+            依序下載官方資料放置於 <code>data/</code> 後，安裝套件並執行 <code>reproduce_all.py</code> 即可重跑品質檢查腳本與 Week 1–3 全部 Notebooks：
+          </p>
+          <div class="code-box">
+            <button class="copy-btn" type="button" data-copy-target="reproCmd">Copy</button>
+            <code id="reproCmd" style="background:none;border:none;color:inherit;padding:0;">pip install -r requirements.txt
+python reproduce_all.py</code>
+          </div>
+          <p style="margin-top:12px;" data-zh="<strong>驗證項目：</strong><code>week1_quality_check.py</code>、<code>explore_week1.ipynb</code>、<code>explore_week2.ipynb</code>、<code>explore_week3.ipynb</code> 以及 7 張高解析度 PNG 圖表。" data-en="<strong>Verified artifacts:</strong> <code>week1_quality_check.py</code>, <code>explore_week1.ipynb</code>, <code>explore_week2.ipynb</code>, <code>explore_week3.ipynb</code>, and all 7 high-DPI PNG charts.">
+            <strong>驗證項目：</strong><code>week1_quality_check.py</code>、<code>explore_week1.ipynb</code>、<code>explore_week2.ipynb</code>、<code>explore_week3.ipynb</code> 以及 7 張高解析度 PNG 圖表。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3 data-zh="Week 4 交付檔案導覽" data-en="Week 4 Deliverable Index">Week 4 交付檔案導覽</h3>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr>
+                  <th><a href="index.html"><code>index.html</code></a></th>
+                  <td data-zh="英文主專題報告網站（GitHub Pages 預設首頁）" data-en="Main English project report website (GitHub Pages entry)">英文主專題報告網站（GitHub Pages 預設首頁）</td>
+                </tr>
+                <tr>
+                  <th><code>report_zh.html</code> / <code>assets/</code></th>
+                  <td data-zh="本靜態雙語互動網站（繁中／EN 切換、圖表放大、RQ2/RQ3 互動瀏覽器）" data-en="This bilingual interactive report (ZH/EN toggle, lightbox, RQ2/RQ3 explorers)">本靜態雙語互動網站（繁中／EN 切換、圖表放大、RQ2/RQ3 互動瀏覽器）</td>
+                </tr>
+                <tr>
+                  <th><a href="slides.html"><code>slides.html</code></a></th>
+                  <td data-zh="網頁版互動簡報（支援方向鍵換頁、演講者備忘錄與列印 PDF）" data-en="Interactive web slide deck (arrow keys, speaker notes, print-to-PDF)">網頁版互動簡報（支援方向鍵換頁、演講者備忘錄與列印 PDF）</td>
+                </tr>
+                <tr>
+                  <th><a href="OS_Final_Project_Topic2_Presentation.pptx" download><code>OS_Final_Project_Topic2_Presentation.pptx</code></a></th>
+                  <td data-zh="16:9 寬螢幕 PowerPoint 期末報告投影片（含圖表與講者備忘錄）" data-en="16:9 widescreen PowerPoint slide deck with embedded charts &amp; notes">16:9 寬螢幕 PowerPoint 期末報告投影片（含圖表與講者備忘錄）</td>
+                </tr>
+                <tr>
+                  <th><a href="PRESENTATION.md"><code>PRESENTATION.md</code></a></th>
+                  <td data-zh="逐頁簡報結構、逐字口說講稿與課堂 Q&amp;A 預擬題" data-en="Slide-by-slide outline, full speaker script, and anticipated Q&amp;A">逐頁簡報結構、逐字口說講稿與課堂 Q&amp;A 預擬題</td>
+                </tr>
+                <tr>
+                  <th><a href="PROPOSAL_zh.md"><code>PROPOSAL_zh.md</code></a> / <a href="PROPOSAL.md"><code>PROPOSAL.md</code></a></th>
+                  <td data-zh="Week 1 雙語專題提案與分析計畫文件" data-en="Week 1 bilingual project proposal and analysis plan">Week 1 雙語專題提案與分析計畫文件</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:22px;">
+        <h3 data-zh="組員分工與貢獻總覽（Team &amp; Contributions）" data-en="Team &amp; Contributions">組員分工與貢獻總覽（Team &amp; Contributions）</h3>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:24%;" data-zh="成員" data-en="Member">成員</th>
+                <th data-zh="負責項目與主要產出" data-en="Responsibilities &amp; Deliverables">負責項目與主要產出</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>楊濬嘉 (1140366 / <code>nubejj</code>)</th>
+                <td data-zh="Week 2 觀察整理與雙語 README 更新；Week 3 不平衡分析、RQ1–RQ3 實證與圖表（<code>explore_week3.ipynb</code>）、<code>load1 &gt; 64</code> 與 OS／排程解讀及限制；Week 4 雙語互動網站（<code>report_zh.html</code>）、PowerPoint 與網頁簡報、提案文件、<code>reproduce_all.py</code> 重現性驗證" data-en="Week 2 synthesis &amp; bilingual READMEs; Week 3 imbalance analysis, RQ1–RQ3 charts (<code>explore_week3.ipynb</code>), <code>load1 &gt; 64</code> &amp; OS vs. scheduler interpretation &amp; limitations; Week 4 bilingual interactive report (<code>report_zh.html</code>), PPTX &amp; web slides, proposals, and <code>reproduce_all.py</code> verification">Week 2 觀察整理與雙語 README 更新；Week 3 不平衡分析、RQ1–RQ3 實證與圖表（<code>explore_week3.ipynb</code>）、<code>load1 &gt; 64</code> 與 OS／排程解讀及限制；Week 4 雙語互動網站（<code>report_zh.html</code>）、PowerPoint 與網頁簡報、提案文件、<code>reproduce_all.py</code> 重現性驗證</td>
+              </tr>
+              <tr>
+                <th>張澤宇 (1140309 / <code>zuuu-svg</code>)</th>
+                <td data-zh="Repository 初始化與 <code>.gitignore</code> 設定；Week 1 資料初探與全叢集趨勢圖（<code>explore_week1.ipynb</code>、<code>week1_cluster_trend.png</code>）；英文主報告網站建置（<code>index.html</code>、<code>assets/style.css</code>）" data-en="Repository setup &amp; <code>.gitignore</code>; Week 1 initial exploration and 12h cluster trend chart (<code>explore_week1.ipynb</code>); main English report construction (<code>index.html</code>, <code>assets/style.css</code>)">Repository 初始化與 <code>.gitignore</code> 設定；Week 1 資料初探與全叢集趨勢圖（<code>explore_week1.ipynb</code>、<code>week1_cluster_trend.png</code>）；英文主報告網站建置（<code>index.html</code>、<code>assets/style.css</code>）</td>
+              </tr>
+              <tr>
+                <th>游峻愷 (1140460 / <code>yu_chun_kai</code>)</th>
+                <td data-zh="OS 排程與 trace 文獻回顧、基準指標查詢、英文網站資料同步與跨章節數值驗證（<code>index.html</code>）" data-en="OS scheduling &amp; trace literature review, benchmark lookup, webpage data sync, and cross-section numerical verification (<code>index.html</code>)">OS 排程與 trace 文獻回顧、基準指標查詢、英文網站資料同步與跨章節數值驗證（<code>index.html</code>）</td>
+              </tr>
+              <tr>
+                <th><code>rgttirpaz</code> / <code>victorsty</code></th>
+                <td data-zh="Git 提交紀錄協力貢獻：Week 1 資料品質查核腳本與尖峰視窗圖（<code>week1_quality_check.py</code>）及 Week 2 雙峰資源分布（<code>explore_week2.ipynb</code>）" data-en="Additional Git contributors: Week 1 data quality check &amp; peak window (<code>week1_quality_check.py</code>) and Week 2 bimodal distribution (<code>explore_week2.ipynb</code>)">Git 提交紀錄協力貢獻：Week 1 資料品質查核腳本與尖峰視窗圖（<code>week1_quality_check.py</code>）及 Week 2 雙峰資源分布（<code>explore_week2.ipynb</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>os-2026-alibaba-trace</strong> · <span data-zh="資料來源：Alibaba Cluster Trace 2017 (cluster-trace-v2017)" data-en="Data source: Alibaba Cluster Trace 2017 (cluster-trace-v2017)">資料來源：Alibaba Cluster Trace 2017 (cluster-trace-v2017)</span>
+      </div>
+      <div>
+        <a href="https://github.com/zuuu-svg/os-2026-alibaba-trace" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+        &nbsp;·&nbsp;
+        <a href="https://github.com/alibaba/clusterdata" target="_blank" rel="noopener noreferrer">alibaba/clusterdata</a>
+        &nbsp;·&nbsp;
+        <a href="slides.html" data-zh="開啟網頁簡報" data-en="Open Web Slides">開啟網頁簡報</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Chart Zoom Modal">
+    <div class="lightbox-inner">
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-bar">
+        <span id="lightboxCaption"></span>
+        <button id="lightboxClose" class="lightbox-close" type="button">ESC / Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

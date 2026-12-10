@@ -27,10 +27,11 @@ We analyze per-machine CPU and memory utilization in the Alibaba Cluster Trace 2
 
 ```bash
 pip install -r requirements.txt
+python reproduce_all.py                   # End-to-end reproducibility test (script, notebooks & 7 PNG charts)
 jupyter notebook explore_week1.ipynb       # data exploration and cluster-wide trend
 jupyter notebook explore_week2.ipynb       # peak-window CPU & memory distribution
 jupyter notebook explore_week3.ipynb       # imbalance analysis, band shifts & OS interpretation
-# Also run week1_quality_check.py for data-quality checks and peak-window selection.
+# Also run week1_quality_check.py individually for data-quality checks and peak-window selection.
 ```
 
 ---
@@ -153,16 +154,35 @@ Across the whole trace, the gap "memory utilization − CPU utilization" has a m
 
 ---
 
-## 8. Progress
+## 8. Week 4 Deliverables & GitHub Pages Deployment
+
+| File | Description |
+|---|---|
+| `index.html`, `assets/style.css` | Main English static project report (GitHub Pages entry covering Task 1–4 narrative, references, and team contributions) |
+| `report_zh.html`, `assets/styles.css`, `assets/app.js` | Bilingual (EN / ZH) interactive project website with RQ2/RQ3 explorers and chart lightbox |
+| `slides.html` | 11-slide interactive web presentation (arrow-key navigation, `N` for speaker notes, print-to-PDF) |
+| `OS_Final_Project_Topic2_Presentation.pptx` | 16:9 PowerPoint presentation with embedded figures and slide speaker notes |
+| `PRESENTATION.md` | Slide-by-slide outline, full speaker script, and anticipated Q&A |
+| `PROPOSAL.md` / `PROPOSAL_zh.md` | Week 1 bilingual project proposal and analysis plan |
+| `reproduce_all.py` | Automated end-to-end verification runner covering `week1_quality_check.py`, all 3 notebooks, and all 7 PNG figures |
+
+**GitHub Pages Deployment:** After pushing to GitHub, open **Settings → Pages → Build and deployment**, choose `Deploy from a branch`, select `main` and `/ (root)` to publish `index.html` and `slides.html`.
+
+---
+
+## 9. Progress
 
 - [x] Week 1: data access, Task 1 exploration, peak-window selection
-- [ ] Week 1: proposal and analysis plan
+- [x] Week 1: proposal and analysis plan (`PROPOSAL.md` / `PROPOSAL_zh.md`)
 - [x] Week 2: preliminary CPU and memory charts and code
 - [x] Week 3: imbalance analysis, OS interpretation, limitations
-- [ ] Week 4: website, reproducibility test, presentation
+- [x] Week 4: website, reproducibility test, presentation
 
-## 9. Team
+## 10. Team
 
-| Name | Responsibilities |
+| Member (Name / ID / GitHub) | Responsibilities & Key Deliverables |
 |---|---|
-| | |
+| 楊濬嘉 (1140366 / `nubejj`) | Consolidated Week 2 bimodal findings into bilingual READMEs; led **Week 3** inter-machine imbalance analysis, RQ1–RQ3 experiments and figures (`explore_week3.ipynb`, `week3_rq1~rq3` charts), `load1 > 64` runqueue & OS vs. cluster-scheduler interpretation, and limitations; led **Week 4** bilingual interactive report (`report_zh.html`), PowerPoint & web slide decks (`.pptx`, `slides.html`, `PRESENTATION.md`), proposal docs (`PROPOSAL.md` / `PROPOSAL_zh.md`), and end-to-end reproducibility runner (`reproduce_all.py`) |
+| 張澤宇 (1140309 / `zuuu-svg`) | Repository setup & `.gitignore`; **Week 1** initial exploration and 12-hour trend (`explore_week1.ipynb`, `week1_cluster_trend.png`), sliding-window peak verification, and **Week 4** main English GitHub Pages report (`index.html`, `assets/style.css`) |
+| 游峻愷 (1140460 / `yu_chun_kai`) | OS scheduling and trace literature review, benchmark metric lookup, webpage data synchronization, and cross-section numerical verification (`index.html`) |
+| `rgttirpaz` / `victorsty` | Additional Git commit contributors: `week1_quality_check.py`, Week 1 quality/peak charts & initial bilingual READMEs, and Week 2 peak-window bimodal distribution (`explore_week2.ipynb`, `week2_peak_resource_dist.png`) |

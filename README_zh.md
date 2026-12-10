@@ -25,10 +25,11 @@
 
 ```bash
 pip install -r requirements.txt
+python reproduce_all.py                   # 一鍵重現測試（依序執行腳本與 Week 1–3 notebooks 並驗證圖表）
 jupyter notebook explore_week1.ipynb       # 資料探索與全叢集趨勢
 jupyter notebook explore_week2.ipynb       # 尖峰時段 CPU 與記憶體分布
 jupyter notebook explore_week3.ipynb       # 機器間不平衡分析、區間轉移與 OS 解讀
-# 另外可執行 week1_quality_check.py 完成資料品質檢查與尖峰視窗選擇
+# 另外可單獨執行 week1_quality_check.py 完成資料品質檢查與尖峰視窗選擇
 ```
 
 ---
@@ -151,17 +152,36 @@ jupyter notebook explore_week3.ipynb       # 機器間不平衡分析、區間�
 
 ---
 
-## 8. 進度
+## 8. Week 4 交付成果與 GitHub Pages 部署
+
+| 檔案 | 說明 |
+|---|---|
+| `index.html`、`assets/style.css` | 英文靜態主報告網站（GitHub Pages 首頁，涵蓋 Task 1–4 完整敘事、文獻與組員貢獻） |
+| `report_zh.html`、`assets/styles.css`、`assets/app.js` | 靜態雙語互動專題網站（支援繁中／英文切換、圖表放大檢視、RQ2/RQ3 互動瀏覽器） |
+| `slides.html` | 網頁版 11 頁互動簡報（支援方向鍵換頁、`N` 鍵顯示講稿與列印匯出 PDF） |
+| `OS_Final_Project_Topic2_Presentation.pptx` | 16:9 PowerPoint 簡報檔（含全數分析圖表與投影片備忘錄講稿） |
+| `PRESENTATION.md` | 逐頁簡報內容、口說逐字講稿與課堂 Q&A 預擬題 |
+| `PROPOSAL_zh.md` / `PROPOSAL.md` | Week 1 雙語專題提案與分析計畫 |
+| `reproduce_all.py` | 非互動式一鍵重現測試腳本（已驗證通過 `week1_quality_check.py`、3 份 Notebooks 與 7 張 PNG） |
+
+**GitHub Pages 部署方式：** 推送至 GitHub 後，於 Repository 的 **Settings → Pages → Build and deployment** 選擇 `Deploy from a branch`，Branch 選 `main`、資料夾選 `/ (root)`，即可直接上線 `index.html` 與 `slides.html`。
+
+---
+
+## 9. 進度
 
 - [x] Week 1:資料取得、Task 1 資料探索、尖峰視窗選擇
-- [ ] Week 1:提案與分析計畫
+- [x] Week 1:提案與分析計畫（`PROPOSAL_zh.md` / `PROPOSAL.md`）
 - [x] Week 2:Task 2、Task 3 初步圖表與程式
 - [x] Week 3:Task 4、OS 概念解讀、限制說明
-- [ ] Week 4:網站、重現性測試、簡報
+- [x] Week 4:網站、重現性測試、簡報
 
-## 9. 組員與分工
+## 10. 組員與分工
 
-| 姓名 | 負責項目 |
+| 成員（姓名／學號／GitHub） | 負責項目與主要產出 |
 |---|---|
-| 【】 | 【】 |
+| 楊濬嘉 (1140366 / `nubejj`) | 彙整 Week 2 尖峰雙峰觀察並更新雙語 README；主導 **Week 3** 機器間不平衡分析、RQ1–RQ3 實證實驗與圖表繪製（`explore_week3.ipynb`、`week3_rq1~rq3` 圖表）、`load1 > 64` Runqueue 與單機 OS／叢集排程解讀、研究限制說明；主導 **Week 4** 雙語互動報告網站（`report_zh.html`）、PowerPoint 與網頁簡報（`.pptx`、`slides.html`、`PRESENTATION.md`）、提案文件（`PROPOSAL_zh.md`／`PROPOSAL.md`）與全流程重現性測試（`reproduce_all.py`） |
+| 張澤宇 (1140309 / `zuuu-svg`) | 建立與維護 GitHub Repository、`.gitignore`；**Week 1** 資料初探與全叢集趨勢圖（`explore_week1.ipynb`、`week1_cluster_trend.png`）、滑動視窗尖峰與品質查核及 **Week 4** 英文主報告網站建置（`index.html`、`assets/style.css`） |
+| 游峻愷 (1140460 / `yu_chun_kai`) | OS 排程與 trace 文獻回顧、基準指標查詢、英文網站資料同步、跨章節數值驗證與團隊貢獻更新（`index.html`） |
+| `rgttirpaz` / `victorsty` | Git 提交紀錄協力貢獻：`week1_quality_check.py`、Week 1 品質與尖峰圖表、雙語 README 初版架構，以及 Week 2 尖峰資源分布（`explore_week2.ipynb`、`week2_peak_resource_dist.png`） |
 

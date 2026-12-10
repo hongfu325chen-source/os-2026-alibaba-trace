@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>期末報告簡報 — Topic 2: CPU & Memory Resource Analysis</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --slide-bg: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --cpu: #2563eb;
+      --mem: #ea580c;
+      --danger: #dc2626;
+      --teal: #0d9488;
+      --font-sans: "Inter", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 18px 68px;
+    }
+
+    .hud {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 14px;
+      border-radius: 999px;
+      color: #f8fafc;
+      font-size: 0.85rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .hud button,
+    .hud a {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .hud button:hover,
+    .hud a:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .deck {
+      width: min(1160px, 100%);
+    }
+
+    .slide {
+      display: none;
+      background: var(--slide-bg);
+      border-radius: 16px;
+      padding: 36px 44px;
+      min-height: 640px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    .slide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+
+    .tag {
+      font-weight: 700;
+      color: var(--cpu);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .slide h1 {
+      margin: 0 0 12px;
+      font-size: 2.3rem;
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+    }
+
+    .slide h2 {
+      margin: 0 0 14px;
+      font-size: 1.65rem;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 1.04rem;
+      margin: 0 0 18px;
+      line-height: 1.6;
+    }
+
+    .cols-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .cols-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+
+    .box h3 {
+      margin: 0 0 8px;
+      font-size: 1.04rem;
+    }
+
+    .box ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.94rem;
+      line-height: 1.62;
+    }
+
+    .box li { margin-bottom: 6px; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .kpi strong {
+      display: block;
+      font-size: 1.48rem;
+      margin-bottom: 4px;
+    }
+
+    .kpi span {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .chart-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .chart-box img {
+      max-width: 100%;
+      max-height: 360px;
+      width: auto;
+      margin: 0 auto;
+      display: block;
+    }
+
+    .slide-foot {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .notes-drawer {
+      display: none;
+      width: min(1160px, 100%);
+      margin-top: 12px;
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 16px 20px;
+      font-size: 0.92rem;
+      line-height: 1.6;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .notes-drawer.open { display: block; }
+
+    code {
+      font-family: var(--font-mono);
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.88em;
+    }
+
+    .cover-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    @media (max-width: 840px) {
+      .slide { padding: 22px; min-height: auto; }
+      .cols-2, .cols-3, .kpi-row { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .hud, .notes-drawer { display: none !important; }
+      .slide {
+        display: flex !important;
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+        border-radius: 0;
+        page-break-after: always;
+        min-height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" id="deck">
+    <!-- Slide 1 -->
+    <section class="slide active" data-notes="各位老師、同學大家好，今天我們報告的作業系統期末專題是 Topic 2：真實運算系統中的 CPU 與記憶體資源分析，使用 Alibaba Cluster Trace 2017。我們的核心目標是拆解真實資料中心裡 CPU 與記憶體的不同行為，並連結回作業系統核心與叢集排程器的設計原理。">
+      <div class="slide-top">
+        <span class="tag">OS Final Project · Topic 2</span>
+        <span>Alibaba Cluster Trace 2017</span>
+      </div>
+      <div class="cover-center">
+        <h1>真實運算系統中的 CPU 與記憶體資源分析<br><span style="font-size:1.35rem;color:var(--muted);font-weight:600;">CPU and Memory Resource Analysis in Real Computing Systems</span></h1>
+        <p class="lead">
+          從單機 OS 核心行為（分時多工、Runqueue、Page Cache）與叢集排程器決策（資源預留、雙峰隔離），解析 1,310 台生產主機的 11.9 小時資源追蹤資料。
+        </p>
+        <div class="kpi-row">
+          <div class="kpi"><strong style="color:var(--cpu);">187,962</strong><span>有效 5 分鐘取樣紀錄</span></div>
+          <div class="kpi"><strong style="color:var(--mem);">1,310 台</strong><span>使用中機器（64 核心）</span></div>
+          <div class="kpi"><strong style="color:var(--danger);">0 / 1,310</strong><span>平均 CPU &gt; 記憶體機器</span></div>
+          <div class="kpi"><strong style="color:var(--teal);">0.16%</strong><span>突破 load1 &gt; 64 飽和線</span></div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Team: 楊濬嘉 (1140366) · 張澤宇 (1140309) · 游峻愷 (1140460) &nbsp;|&nbsp; 資料來源：github.com/alibaba/clusterdata</span>
+        <span>1 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide" data-notes="首先說明動機與三個研究問題。傳統簡化認知常把高 CPU 使用率等同於系統卡頓，或假設 CPU 與記憶體會等比例升降。我們設計三個 RQ：RQ1 看尖峰的波動與持續性；RQ2 看 CPU-Mem 錯配與 load1 核心飽和；RQ3 看離峰後資源釋放速度的差異。">
+      <div class="slide-top">
+        <span class="tag">Motivation &amp; Research Plan</span>
+        <span>專題動機與三個研究問題</span>
+      </div>
+      <div>
+        <h2>專題目標與研究問題（RQ1 – RQ3）</h2>
+        <p class="lead">區分「單機 OS 核心機制」與「叢集排程策略」，避免將高使用率直接等同於使用者效能變差。</p>
+        <div class="cols-3">
+          <div class="box">
+            <h3 style="color:var(--cpu);">RQ1：波動、持續性與不平衡</h3>
+            <ul>
+              <li>尖峰高負載是長期駐留還是短暫突發？</li>
+              <li>長期低負載與突發高負載是否共存？</li>
+              <li>指標：Std Dev、Gini、<code>P90/P10</code>、持續時間門檻。</li>
+            </ul>
+          </div>
+          <div class="box">
+            <h3 style="color:var(--mem);">RQ2：相關性、錯配與 Runqueue</h3>
+            <ul>
+              <li>全域相關性是否受子分群效應誇大？</li>
+              <li>資源錯配偏向高記憶體還是高 CPU？</li>
+              <li>5 分鐘 CPU vs. 1 分鐘 <code>load1 &gt; 64</code> 核心飽和比例。</li>
+            </ul>
+          </div>
+          <div class="box">
+            <h3 style="color:var(--teal);">RQ3：尖峰後區間轉移</h3>
+            <ul>
+              <li>從 <code>0–4h</code> → <code>4–8h</code> → <code>8–12h</code> 的演變。</li>
+              <li>CPU 算力與記憶體配置在離峰時的釋放速度落差。</li>
+              <li>連結至分時多工與 Linux Page Cache 機制。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>方法論：實證資料稽核 + 雙層 OS/Cluster 解讀</span>
+        <span>2 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide" data-notes="Task 1 我們不僅檢查空值與範圍，也將 Week 1 的三個疑點全部補齊驗證：335 台不滿 144 筆機器裡有 334 台同缺 50100 與 54300 兩秒點，證明是監控系統同步漏收；3 台無 usage 的機器比對 server_event 後發現 930 連續回報 12 次 machine_fail；硬體規格則是全數 64 核心。">
+      <div class="slide-top">
+        <span class="tag">Task 1 · Data Quality Audit</span>
+        <span>資料概況與品質查核</span>
+      </div>
+      <div>
+        <h2>資料完整性驗證與硬體規格確認</h2>
+        <div class="cols-2">
+          <div class="box">
+            <h3>關鍵品質查核結果</h3>
+            <ul>
+              <li><strong>有效樣本：</strong>原始 <code>187,963</code> 筆移除 1 筆空值（<code>machine_id=618</code>），得 <code>187,962</code> 筆，覆蓋 <code>11.9</code> 小時（每 5 分鐘 144 點）。</li>
+              <li><strong>同步缺漏時間點：</strong><code>335</code> 台不足 144 筆機器中，<strong>334 台同缺 <code>50100s</code> 與 <code>54300s</code></strong>，屬監控系統同步漏收。</li>
+              <li><strong>3 台無 usage 機器：</strong><code>server_event</code> 顯示 <code>930</code> 連續 12 次 <code>softerror (machine_fail)</code>；<code>149</code> 與 <code>602</code> 僅 <code>t=0</code> 有 <code>add</code>。</li>
+              <li><strong>實體硬體：</strong>1,313 台全為 <strong><code>cap_cpu = 64</code> 核心</strong>；<code>cap_mem</code> 為 ~0.69（1,300 台）、1.0（12 台）、~0.57（1 台）。</li>
+            </ul>
+          </div>
+          <div class="chart-box">
+            <img src="week1_records_per_machine.png" alt="Records per machine" />
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：week1_quality_check.py &amp; explore_week3.ipynb Cell 3</span>
+        <span>3 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide" data-notes="我們用 4 小時滑動視窗計算全叢集平均 CPU 最高的區段，落在開頭 0 到 4 小時（34.8% CPU / 54.4% Mem）。同時我們也誠實指出限制：因為 trace 從 t=0 就呈下降趨勢，所以這屬於觀察視窗內的相對尖峰，而非絕對的全天最高點。">
+      <div class="slide-top">
+        <span class="tag">Peak Window Selection</span>
+        <span>4 小時滑動視窗定義</span>
+      </div>
+      <div>
+        <h2>尖峰存取視窗選定：0–4 小時（Hours 0–4）</h2>
+        <div class="cols-2">
+          <div class="box">
+            <h3>滑動視窗與資源差距</h3>
+            <ul>
+              <li><strong>計算方式：</strong>以每 5 分鐘全叢集平均 CPU 序列套用 <strong>4 小時（48 點）滑動視窗</strong>。</li>
+              <li><strong>尖峰內（0–4h）：</strong>平均 CPU <strong>34.8%</strong>、記憶體 <strong>54.4%</strong>。</li>
+              <li><strong>視窗外（4–12h）：</strong>平均 CPU <strong>22.4%</strong>、記憶體 <strong>46.3%</strong>。</li>
+              <li><strong>全程差距：</strong><code>記憶體 − CPU</code> 中位數為 <strong>22.4 個百分點</strong>（IQR <code>20.1–25.0</code>，全範圍 <code>6.5–34.3</code>）。</li>
+              <li><strong>資料限制：</strong>Trace 自 <code>t=0</code> 起緩降，本視窗為可觀測期間內的相對尖峰。</li>
+            </ul>
+          </div>
+          <div class="chart-box">
+            <img src="week1_peak_window.png" alt="Cluster trend and peak window" />
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：week1_quality_check.py</span>
+        <span>4 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide" data-notes="Week 2 檢視尖峰 0–4 小時內的 1,310 台機器分布時，發現 CPU 與記憶體都呈現非常清楚的雙峰現象：CPU 約 188 台落在 22–27% 次群、1,094 台落在 28–50% 主群；記憶體也分為 30–40% 與 45–75% 兩群。">
+      <div class="slide-top">
+        <span class="tag">Week 2 · Peak Distribution</span>
+        <span>尖峰資源雙峰分布</span>
+      </div>
+      <div>
+        <h2>尖峰期間呈現明顯的雙峰（Bimodal）分群</h2>
+        <div class="chart-box" style="margin-bottom:16px;">
+          <img src="week2_peak_resource_dist.png" alt="Week 2 bimodal distribution" />
+        </div>
+        <div class="cols-2">
+          <div class="box">
+            <strong style="color:var(--cpu);">CPU 雙峰（平均 34.8%，範圍 0.7–55.3%）</strong>
+            <p style="margin:6px 0 0;color:var(--muted);font-size:0.92rem;">次群約 <code>22–27%</code>（~188 台）與主群 <code>28–50%</code>（~1,094 台）在 <code>~27%</code> 形成明顯斷層。</p>
+          </div>
+          <div class="box">
+            <strong style="color:var(--mem);">記憶體雙峰（平均 54.4%，範圍 4.4–90.2%）</strong>
+            <p style="margin:6px 0 0;color:var(--muted);font-size:0.92rem;">明確分離為 <code>30–40%</code> 低群與 <code>45–75%</code> 主群，整體佔用遠高於 CPU。</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：explore_week2.ipynb</span>
+        <span>5 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide" data-notes="RQ1 告訴我們兩個重要事實：第一，機器間均值差異其實不算極端（Gini 約 0.106），差異主要是雙峰結構造成的。第二，右圖非常直觀地對比出 CPU 與記憶體的本質差異：藍色 CPU>=50% 全擠在左側 0–20% 時間（467 台碰過但僅 3 台維持過半時間）；橘色 Mem>=60% 則一路延伸到 100%（403 台維持過半時間，51 台全程滿著）。">
+      <div class="slide-top">
+        <span class="tag">RQ1 · Variability &amp; Persistence</span>
+        <span>尖峰波動、持續性與不平衡度</span>
+      </div>
+      <div>
+        <h2>高 CPU 屬短暫突發，高記憶體則是長期駐留</h2>
+        <div class="chart-box" style="margin-bottom:14px;">
+          <img src="week3_rq1_variability_persistence.png" alt="RQ1 variability and persistence" />
+        </div>
+        <div class="cols-3">
+          <div class="box">
+            <strong>溫和的機器間不平衡</strong>
+            <p style="margin:4px 0 0;font-size:0.88rem;color:var(--muted);">Gini：CPU <code>0.1062</code>、Mem <code>0.1054</code>；<code>P90/P10</code>：<code>1.78</code> 與 <code>1.92</code>；CPU 平均標準差 <code>4.96 pp</code>。</p>
+          </div>
+          <div class="box">
+            <strong style="color:var(--cpu);">CPU 短暫突發 &amp; 低負載共存</strong>
+            <p style="margin:4px 0 0;font-size:0.88rem;color:var(--muted);"><code>467</code> 台曾達 <code>&ge;50%</code>，僅 <strong>3 台</strong>維持過半時間；另有 <strong>17 台</strong>逾 80% 時間 <code>&le;20%</code>。</p>
+          </div>
+          <div class="box">
+            <strong style="color:var(--mem);">記憶體高度持續駐留</strong>
+            <p style="margin:4px 0 0;font-size:0.88rem;color:var(--muted);"><strong>403 台（30.8%）</strong>過半尖峰時間 <code>Mem &ge; 60%</code>，其中 <strong>51 台</strong>全程 100% 維持。</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：explore_week3.ipynb Cell 5</span>
+        <span>6 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide" data-notes="RQ2 左圖呈現強烈的不對稱錯配：全部點都在 y=x 黑虛線上方，代表 1,310 台機器裡沒有任何一台平均 CPU 高於記憶體；有 20.8% 機器記憶體比 CPU 多 25 個百分點以上，且 12 台高記憶體規格節點（紅色菱形）尖峰平均卻只有 9.3% CPU 與 29.0% Mem。全叢集看似 r=0.824，但只看主群就降到 0.422。">
+      <div class="slide-top">
+        <span class="tag">RQ2 · Correlation &amp; Mismatch</span>
+        <span>雙群假性高相關與單向記憶體錯配</span>
+      </div>
+      <div>
+        <h2>主群內部相關性驟降，錯配高度偏向高記憶體低 CPU</h2>
+        <div class="chart-box" style="margin-bottom:14px;">
+          <img src="week3_rq2_cpu_mem_mismatch.png" alt="RQ2 CPU vs Memory and load1" />
+        </div>
+        <div class="cols-2">
+          <div class="box">
+            <strong>雙群效應 vs. 主群獨立變化</strong>
+            <ul>
+              <li>全叢集 <code>r = 0.824</code>（Spearman <code>0.653</code>），但主群（<code>CPU&ge;27%</code>, n=1,098）降為 <strong><code>r = 0.422</code></strong>。</li>
+              <li>所有機器 <strong>0 / 1,310</strong> 台平均 CPU &gt; Mem；<code>273</code> 台（<code>20.8%</code>）差距 <code>&ge; 25 pp</code>。</li>
+            </ul>
+          </div>
+          <div class="box">
+            <strong>單向錯配與資源池隔離</strong>
+            <ul>
+              <li>高 Mem 低 CPU（<code>Mem&ge;55% &amp; CPU&lt;35%</code>）：<strong>185 台（14.1%）</strong>；反向僅 <strong>3 台（0.2%）</strong>。</li>
+              <li><code>12</code> 台 <code>cap_mem=1.0</code> 節點平均僅 <strong>9.3% CPU / 29.0% Mem</strong>。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：explore_week3.ipynb Cell 7</span>
+        <span>7 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 8 -->
+    <section class="slide" data-notes="RQ3 我們根據雙峰界線劃分低中高三區間，追蹤 0–4h、4–8h 到 8–12h 的轉移。可以看到左圖 CPU 高負載從 19.9% 掉到 0%，低負載暴增到 78.5%；但右圖記憶體在中區間（40–60%）反而從 51.1% 升到 71.1%，證明記憶體不會像 CPU 一樣在離峰立即歸零。">
+      <div class="slide-top">
+        <span class="tag">RQ3 · Band Shifts</span>
+        <span>跨時段低／中／高區間轉移</span>
+      </div>
+      <div>
+        <h2>CPU 隨離峰迅速釋放，記憶體則高度黏著於中區間</h2>
+        <div class="chart-box" style="margin-bottom:14px;">
+          <img src="week3_rq3_band_shifts.png" alt="RQ3 band shifts" />
+        </div>
+        <div class="cols-2">
+          <div class="box">
+            <strong style="color:var(--cpu);">CPU 區間（&lt;25% / 25–40% / &ge;40%）</strong>
+            <p style="margin:6px 0 0;font-size:0.9rem;color:var(--muted);">高 CPU：<code>19.9% → 0.2% → 0.0%</code>；低 CPU：<code>15.7% → 45.3% → 78.5%</code>（快速卸載）。</p>
+          </div>
+          <div class="box">
+            <strong style="color:var(--mem);">記憶體區間（&lt;40% / 40–60% / &ge;60%）</strong>
+            <p style="margin:6px 0 0;font-size:0.9rem;color:var(--muted);">高記憶體：<code>33.0% → 10.9% → 1.3%</code>，但中記憶體卻從 <code>51.1% → 62.1% → 71.1%</code> 攀升。</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：explore_week3.ipynb Cell 9</span>
+        <span>8 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 9 -->
+    <section class="slide" data-notes="這頁將統計數字連結回作業系統理論，明確區分兩個層級：單機 OS 層面中，CPU 是無狀態的時間片分時多工，而記憶體則是具有狀態駐留的資源，包含 heap 惰性回收與 Linux Page Cache；而在叢集排程層面，雙峰和 cap_mem=1.0 池子反映出靜態預留與記憶體優先受限的容器配置。">
+      <div class="slide-top">
+        <span class="tag">Task 4 · OS vs. Cluster Scheduler</span>
+        <span>作業系統核心與叢集排程解讀</span>
+      </div>
+      <div>
+        <h2>區分「單機 OS 行為」與「叢集排程器決策」</h2>
+        <div class="cols-2">
+          <div class="box">
+            <h3 style="color:var(--cpu);">單機 OS 層級（Kernel Level）</h3>
+            <ul>
+              <li><strong>CPU 即時分時多工：</strong>時間片不可儲蓄，只要執行緒睡眠或結束，Scheduler 立刻轉入 idle，導致離峰低 CPU 激增至 <code>78.5%</code>。</li>
+              <li><strong>記憶體狀態駐留與 Page Cache：</strong>Heap 惰性釋放、長生命週期服務與 Linux Page Cache 保留已配置分頁，使 <code>71.1%</code> 節點停在 <code>40–60%</code> 記憶體區間。</li>
+            </ul>
+          </div>
+          <div class="box">
+            <h3 style="color:var(--mem);">叢集排程器層級（Cluster Level）</h3>
+            <ul>
+              <li><strong>異質池與資源預留：</strong>雙峰分群與 <code>12</code> 台低使用率 <code>cap_mem=1.0</code> 高記憶體節點，體現資源池隔離與預留機制。</li>
+              <li><strong>記憶體先於 CPU 形成裝箱瓶頸：</strong>容器配置優先受限於記憶體預留額度，導致叢集大量存在高記憶體中低 CPU 節點（<code>14.1%</code>）。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>對應核心概念：CPU Scheduling, Page Cache, Resource Reservation</span>
+        <span>9 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 10 -->
+    <section class="slide" data-notes="這頁討論專題的核心警語：高使用率不等同於效能惡化。雖然 util_cpu 與 load1 相關高達 0.926，但真正突破 64 核心門檻的樣本只有 0.16%，而且其中 CPU 最低只要 30.9% 就出現過，證明是短時微突發；沒有出現核心排隊前，高穩態 CPU 其實代表系統資源被善用。同時列出我們識別的四項研究限制。">
+      <div class="slide-top">
+        <span class="tag">Performance &amp; Limitations</span>
+        <span>Runqueue 實證與研究限制</span>
+      </div>
+      <div>
+        <h2>為何「高使用率 ≠ 效能惡化」與四項研究限制</h2>
+        <div class="cols-2">
+          <div class="box">
+            <h3 style="color:var(--danger);"><code>load1 &gt; 64</code> 核心飽和實證</h3>
+            <ul>
+              <li><code>util_cpu</code> vs. <code>load1</code> 相關性高達 <strong>r = 0.926</strong>，但 <code>load1 &gt; 64</code> 僅佔 <strong>297 / 187,962 筆（0.16%）</strong>。</li>
+              <li>飽和樣本平均 CPU 僅 <code>53.9%</code>（最低 <code>30.9%</code>），Disk <code>44.5%</code> 與全體 <code>47.1%</code> 相近，反映 <strong>微突發 / 喚醒風暴</strong> 在 5 分鐘平均下被平滑。</li>
+              <li>未觸及 <code>load1 &gt; 64</code> 時，高 CPU 使用率並不代表 Runqueue 飢餓或延遲惡化。</li>
+            </ul>
+          </div>
+          <div class="box">
+            <h3>研究限制（Limitations）</h3>
+            <ul>
+              <li><strong>無尖峰前基線：</strong>Trace 自 <code>0h</code> 遞減，無法觀察峰前爬升期。</li>
+              <li><strong>5 分鐘粒度：</strong>平滑掉毫秒級突發與請求尾端延遲（tail latency）。</li>
+              <li><strong>無容器級拆解：</strong>無法區分 Page Cache vs. RSS 與 cgroup 限流。</li>
+              <li><strong>標準化容量：</strong><code>cap_mem</code> 為 <code>0–1</code> 比例，缺少實際 GiB 單位。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>來源：explore_week3.ipynb Cell 7 &amp; 10</span>
+        <span>10 / 11</span>
+      </div>
+    </section>
+
+    <!-- Slide 11 -->
+    <section class="slide" data-notes="最後總結三大結論與我們的重現性成果：所有 Week 1 到 Week 3 的分析與 7 張圖表都能透過 python reproduce_all.py 一鍵驗證重現，專題網站與簡報也已部署就緒，謝謝大家，歡迎提問！">
+      <div class="slide-top">
+        <span class="tag">Conclusion &amp; Reproducibility</span>
+        <span>結論與重現性交付</span>
+      </div>
+      <div class="cover-center">
+        <h2>總結與一鍵重現測試成果</h2>
+        <div class="cols-3" style="margin-top:8px;">
+          <div class="box">
+            <strong>1. 記憶體先於 CPU 成為瓶頸</strong>
+            <p style="margin:6px 0 0;font-size:0.9rem;color:var(--muted);"><code>0 / 1,310</code> 台平均 CPU &gt; 記憶體；<code>30.8%</code> 機器尖峰長期駐留 <code>Mem &ge; 60%</code>，離峰仍有 <code>71.1%</code> 停在 <code>40–60%</code>。</p>
+          </div>
+          <div class="box">
+            <strong>2. 雙層控制迴圈決定曲線</strong>
+            <p style="margin:6px 0 0;font-size:0.9rem;color:var(--muted);">單機 OS 造成 CPU 即時釋放與 Page Cache 黏著；叢集排程器形成雙峰分群與低負載 <code>cap_mem=1.0</code> 池。</p>
+          </div>
+          <div class="box">
+            <strong>3. 可完全重現的開源交付</strong>
+            <p style="margin:6px 0 0;font-size:0.9rem;color:var(--muted);">執行 <code>python reproduce_all.py</code> 即可從頭驗證 <code>week1_quality_check.py</code>、3 份 Notebooks 與全數 7 張圖表。</p>
+          </div>
+        </div>
+        <p class="lead" style="margin-top:24px;text-align:center;">
+          感謝聆聽 · Welcome Q&amp;A &nbsp;|&nbsp; <a href="index.html">英文主報告網站 →</a> &nbsp;|&nbsp; <a href="report_zh.html">雙語互動報告 →</a>
+        </p>
+      </div>
+      <div class="slide-foot">
+        <span>OS 2026 Final Project · Topic 2 · 楊濬嘉 (1140366) · 張澤宇 (1140309) · 游峻愷 (1140460)</span>
+        <span>11 / 11</span>
+      </div>
+    </section>
+  </main>
+
+  <section id="notesDrawer" class="notes-drawer" aria-live="polite">
+    <strong style="color:#93c5fd;">Speaker Notes / 口說講稿：</strong>
+    <span id="notesText"></span>
+  </section>
+
+  <nav class="hud" aria-label="Slide Controls">
+    <a href="index.html">← 英文主報告</a>
+    <a href="report_zh.html">雙語互動版</a>
+    <button type="button" id="prevBtn">← 上一頁</button>
+    <span id="pageLabel">1 / 11</span>
+    <button type="button" id="nextBtn">下一頁 →</button>
+    <button type="button" id="notesBtn">講稿 (N)</button>
+    <button type="button" onclick="window.print()">列印 PDF</button>
+  </nav>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const pageLabel = document.getElementById("pageLabel");
+      const notesDrawer = document.getElementById("notesDrawer");
+      const notesText = document.getElementById("notesText");
+      let idx = 0;
+
+      function render() {
+        slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+        pageLabel.textContent = `${idx + 1} / ${slides.length}`;
+        notesText.textContent = slides[idx].getAttribute("data-notes") || "";
+      }
+
+      function go(delta) {
+        idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+        render();
+      }
+
+      document.getElementById("prevBtn").addEventListener("click", () => go(-1));
+      document.getElementById("nextBtn").addEventListener("click", () => go(1));
+      document.getElementById("notesBtn").addEventListener("click", () => {
+        notesDrawer.classList.toggle("open");
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+          e.preventDefault();
+          go(1);
+        } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+          e.preventDefault();
+          go(-1);
+        } else if (e.key.toLowerCase() === "n") {
+          notesDrawer.classList.toggle("open");
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

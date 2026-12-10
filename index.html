@@ -29,6 +29,10 @@
       <a href="#conclusion">08   Conclusion</a>
       <a href="#reproduce">09   Reproduce</a>
       <a href="#references">10   References</a>
+      <span class="nav-label" style="padding-top:16px;">INTERACTIVE &amp; SLIDES</span>
+      <a href="report_zh.html">🌐   Bilingual Report (ZH/EN)</a>
+      <a href="slides.html">🎞️   Web Slides (11p)</a>
+      <a href="OS_Final_Project_Topic2_Presentation.pptx" download>📊   PowerPoint (.pptx)</a>
     </nav>
     <div class="sidebar-bottom">
       <strong>Topic 2 Report</strong>
@@ -52,7 +56,7 @@
           <span><strong>Topic</strong> Topic 2 · Resource utilization</span>
           <span><strong>Dataset</strong> Alibaba Cluster Trace 2017</span>
           <span><strong>Tools</strong> Python · Pandas · Matplotlib</span>
-          <span><strong>Author</strong> 張澤宇 (ZE YU · 1140309)</span>
+          <span><strong>Team</strong> 張澤宇 (1140309) · 游峻愷 (1140460) · 楊濬嘉 (1140366)</span>
         </div>
         <div class="notice">
           <strong>Key analytical distinction</strong>
@@ -291,6 +295,8 @@
         <pre><code>python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python reproduce_all.py
+# Or run individual scripts/notebooks:
 python week1_quality_check.py
 jupyter nbconvert --to notebook --execute --inplace explore_week1.ipynb
 jupyter nbconvert --to notebook --execute --inplace explore_week2.ipynb
@@ -299,6 +305,9 @@ jupyter nbconvert --to notebook --execute --inplace explore_week3.ipynb</code></
         <p>
           <a class="pill-link" href="https://github.com/alibaba/clusterdata">Alibaba clusterdata source ↗</a>
           <a class="pill-link" href="https://github.com/zuuu-svg/os-2026-alibaba-trace">Project repository and README ↗</a>
+          <a class="pill-link" href="report_zh.html">Interactive Bilingual Report (ZH/EN) ↗</a>
+          <a class="pill-link" href="slides.html">Web Presentation Slides ↗</a>
+          <a class="pill-link" href="OS_Final_Project_Topic2_Presentation.pptx" download>Download PPTX Deck ↓</a>
         </p>
       </section>
 
@@ -312,14 +321,15 @@ jupyter nbconvert --to notebook --execute --inplace explore_week3.ipynb</code></
         </ol>
         <div class="aside-card">
           <h3>Team contributions</h3>
-          <p><strong>張澤宇 (ZE YU, Student ID: 1140309)</strong> — Data quality verification (<code>week1_quality_check.py</code>), sliding-window peak selection, Week 1–3 exploratory analysis (<code>explore_week1.ipynb</code>–<code>explore_week3.ipynb</code>), OS-level interpretation, and GitHub Pages report construction.</p>
+          <p><strong>張澤宇 (ZE YU, Student ID: 1140309)</strong> — Data quality verification (<code>week1_quality_check.py</code>), sliding-window peak selection, Week 1–2 exploratory analysis (<code>explore_week1.ipynb</code>–<code>explore_week2.ipynb</code>), and GitHub Pages report construction (<code>index.html</code>).</p>
           <p><strong>游峻愷 (CHUN KAI, Student ID: 1140460)</strong> — OS scheduling and trace literature review, benchmark metric lookup, webpage data synchronization, and cross-section numerical verification.</p>
+          <p><strong>楊濬嘉 (nubejj, Student ID: 1140366)</strong> — Week 2 bimodal synthesis &amp; bilingual READMEs, Week 3 inter-machine imbalance, RQ1–RQ3 experiments and charts (<code>explore_week3.ipynb</code>), <code>load1 &gt; 64</code> runqueue &amp; OS vs. scheduler interpretation, limitations, Week 4 bilingual interactive report (<code>report_zh.html</code>), presentation decks (<code>slides.html</code>, <code>OS_Final_Project_Topic2_Presentation.pptx</code>, <code>PRESENTATION.md</code>), proposals, and end-to-end reproducibility verification (<code>reproduce_all.py</code>).</p>
         </div>
       </section>
 
       <footer>
         <span>OS Final Project · Topic 2: Alibaba Cluster Trace Analysis</span>
-        <span>張澤宇 (1140309) · Operating Systems 2026</span>
+        <span>張澤宇 (1140309) · 游峻愷 (1140460) · 楊濬嘉 (1140366) · Operating Systems 2026</span>
       </footer>
     </div>
   </main>
